@@ -67,7 +67,7 @@ Espero que goste!
     final dio = Dio(BaseOptions(validateStatus: (_) => true))
       ..httpClientAdapter = adapter;
 
-    final client = OpenRouterClient(dio: dio);
+    final client = OpenRouterClient(dio: dio, apiKey: 'test-key');
     final result = await client.completeJson(
       systemPrompt: 'sys',
       userPrompt: 'user',
@@ -83,5 +83,18 @@ Espero que goste!
         'openrouter/free',
       ],
     );
+  });
+
+  test('refuses to call OpenRouter when API key is empty', () async {
+    final adapter = _SequenceAdapter([]);
+    final dio = Dio(BaseOptions(validateStatus: (_) => true))
+      ..httpClientAdapter = adapter;
+
+    final client = OpenRouterClient(dio: dio, apiKey: '');
+    await expectLater(
+      client.completeJson(systemPrompt: 'sys', userPrompt: 'user'),
+      throwsA(isA<StateError>()),
+    );
+    expect(adapter.requestedModels, isEmpty);
   });
 }

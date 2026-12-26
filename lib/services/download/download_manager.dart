@@ -102,6 +102,21 @@ class DownloadManager {
     return dir;
   }
 
+  /// Parses an HTTP `Content-Range` header of the form `bytes start-end/total`.
+  /// Returns `(start, end, total)` where `total` may be `null` if `*`.
+  static ({int start, int end, int? total})? parseContentRange(String? header) {
+    if (header == null || header.isEmpty) return null;
+    final match = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+|\*)$', caseSensitive: false)
+        .firstMatch(header.trim());
+    if (match == null) return null;
+    final start = int.tryParse(match.group(1)!);
+    final end = int.tryParse(match.group(2)!);
+    final totalRaw = match.group(3)!;
+    final total = totalRaw == '*' ? null : int.tryParse(totalRaw);
+    if (start == null || end == null || end < start) return null;
+    return (start: start, end: end, total: total);
+  }
+
   static StreamDownloader _defaultDownloader(Dio dio) {
     const chunkSize = 512 * 1024;
     return ({
@@ -113,37 +128,60 @@ class DownloadManager {
       int totalBytes = 0,
       bool preferDirect = false,
     }) async {
-      // Primary for NewPipeExtractor streams: direct HTTP download.
-      if (preferDirect) {
+      final file = File(savePath);
+      var existingBytes = await file.exists() ? await file.length() : 0;
+      if (totalBytes > 0 && existingBytes > totalBytes) {
+        await file.delete();
+        existingBytes = 0;
+      }
+
+      // Primary for NewPipeExtractor streams: direct HTTP download (when starting fresh).
+      if (preferDirect && existingBytes == 0) {
         try {
           await dio.download(
             url.toString(),
             savePath,
             cancelToken: cancelToken,
             options: Options(headers: headers),
-            deleteOnError: true,
+            deleteOnError: false,
             onReceiveProgress: (rec, tot) {
               onProgress(rec, tot > 0 ? tot : totalBytes);
             },
           );
+          if (totalBytes > 0) {
+            final downloadedLen = await file.exists() ? await file.length() : 0;
+            if (downloadedLen < totalBytes) {
+              throw StateError(
+                'Download direto incompleto: $downloadedLen/$totalBytes bytes.',
+              );
+            }
+          }
           return;
         } catch (e) {
           if (cancelToken.isCancelled) rethrow;
-          // Fall through to ranged chunked download below.
-          final f = File(savePath);
-          if (await f.exists()) {
-            await f.delete();
+          // Keep partial bytes if valid; otherwise start clean for ranged fallback.
+          existingBytes = await file.exists() ? await file.length() : 0;
+          if (totalBytes > 0 && existingBytes > totalBytes) {
+            await file.delete();
+            existingBytes = 0;
           }
         }
       }
 
-      // Fallback: ranged 512 KB chunked download.
-      final file = File(savePath);
-      final sink = file.openWrite();
-      var received = 0;
+      // Fallback & resume path: ranged 512 KB chunked download with Content-Range validation.
+      var expectedTotal = totalBytes;
+      var received = existingBytes;
+      if (received > 0 && expectedTotal > 0 && received == expectedTotal) {
+        onProgress(received, expectedTotal);
+        return;
+      }
+
+      final sink = file.openWrite(
+        mode: received > 0 ? FileMode.append : FileMode.write,
+      );
 
       try {
-        while (totalBytes <= 0 || received < totalBytes) {
+        while (expectedTotal <= 0 || received < expectedTotal) {
           if (cancelToken.isCancelled) {
             throw DioException.requestCancelled(
               requestOptions: RequestOptions(path: url.toString()),
@@ -151,10 +189,10 @@ class DownloadManager {
             );
           }
 
-          final endInclusive = totalBytes > 0
-              ? ((received + chunkSize - 1) < totalBytes
+          final endInclusive = expectedTotal > 0
+              ? ((received + chunkSize - 1) < expectedTotal
                   ? (received + chunkSize - 1)
-                  : (totalBytes - 1))
+                  : (expectedTotal - 1))
               : (received + chunkSize - 1);
 
           final response = await dio.get<List<int>>(
@@ -169,23 +207,76 @@ class DownloadManager {
             ),
           );
 
+          final status = response.statusCode ?? 0;
           final bytes = response.data;
-          if (bytes == null || bytes.isEmpty) break;
+          if (bytes == null || bytes.isEmpty) {
+            throw StateError(
+              'Chunk vazio recebido no offset $received (HTTP $status).',
+            );
+          }
+
+          final contentRangeHeader = response.headers.value('content-range');
+          final parsedRange = parseContentRange(contentRangeHeader);
+
+          if (status == 206) {
+            if (parsedRange != null) {
+              if (parsedRange.start != received) {
+                throw StateError(
+                  'Content-Range inválido: esperado início $received, recebido ${parsedRange.start}.',
+                );
+              }
+              if (parsedRange.total != null && parsedRange.total! > 0) {
+                expectedTotal = parsedRange.total!;
+              }
+            }
+          } else if (status == 200) {
+            if (received > 0) {
+              throw StateError(
+                'Servidor ignorou cabeçalho Range ao retomar download (HTTP 200).',
+              );
+            }
+            final contentLen =
+                int.tryParse(response.headers.value('content-length') ?? '');
+            if (contentLen != null && contentLen > 0) {
+              expectedTotal = contentLen;
+            }
+          } else {
+            throw StateError('Resposta HTTP inesperada no download: $status');
+          }
+
           sink.add(bytes);
           received += bytes.length;
-          onProgress(received, totalBytes);
+          onProgress(received, expectedTotal);
 
-          final requestedLen = endInclusive - (received - bytes.length) + 1;
-          if (bytes.length < requestedLen) break;
+          if (status == 200) {
+            break;
+          }
+
+          if (expectedTotal <= 0) {
+            final requestedLen = endInclusive - (received - bytes.length) + 1;
+            if (bytes.length < requestedLen) {
+              break;
+            }
+          }
         }
         await sink.flush();
       } finally {
         await sink.close();
       }
+
+      if (received <= 0) {
+        throw StateError('Nenhum byte foi baixado.');
+      }
+      if (expectedTotal > 0 && received < expectedTotal) {
+        throw StateError(
+          'Download incompleto: $received/$expectedTotal bytes.',
+        );
+      }
     };
   }
 
   Future<void> downloadTrack(TrackModel track) async {
+    if (TrackModel.isLocalId(track.id)) return;
     await _repository.upsertTrack(track);
     final persisted = await _repository.getTrack(track.id) ?? track;
 
@@ -233,6 +324,9 @@ class DownloadManager {
   }
 
   Future<void> removeDownload(String trackId) async {
+    // Imported paths point to originals owned by the user.
+    if (TrackModel.isLocalId(trackId)) return;
+
     _activeTokens[trackId]?.cancel('Removed by user');
     _activeTokens.remove(trackId);
     _queue.removeWhere((t) => t.id == trackId);
@@ -318,8 +412,11 @@ class DownloadManager {
       final finalPath = p.join(dir.path, '${track.id}.$ext');
       final partPath = p.join(dir.path, '${track.id}.part');
       partFile = File(partPath);
-      if (await partFile.exists()) {
-        await partFile.delete();
+      if (await partFile.exists() && stream.totalBytes > 0) {
+        final existingLen = await partFile.length();
+        if (existingLen > stream.totalBytes) {
+          await partFile.delete();
+        }
       }
 
       await _downloader(
@@ -350,6 +447,15 @@ class DownloadManager {
       if (!await partFile.exists()) {
         throw StateError('Arquivo temporário não foi criado.');
       }
+      final actualBytes = await partFile.length();
+      if (actualBytes <= 0) {
+        throw StateError('Arquivo baixado está vazio.');
+      }
+      if (stream.totalBytes > 0 && actualBytes != stream.totalBytes) {
+        throw StateError(
+          'Integridade do download falhou: $actualBytes/${stream.totalBytes} bytes.',
+        );
+      }
 
       final finalFile = File(finalPath);
       if (await finalFile.exists()) {
@@ -369,7 +475,11 @@ class DownloadManager {
     } catch (e) {
       // ignore: avoid_print
       print('[LumaDownload] FAILED ${track.id}: $e');
-      if (partFile != null && await partFile.exists()) {
+      // Keep partial .part file only on resumable network interruption (non-cancelled DioException).
+      final keepPartialForResume = !cancelToken.isCancelled &&
+          e is DioException &&
+          e.type != DioExceptionType.cancel;
+      if (!keepPartialForResume && partFile != null && await partFile.exists()) {
         await partFile.delete();
       }
       _progressMap.remove(track.id);

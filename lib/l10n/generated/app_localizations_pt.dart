@@ -608,4 +608,337 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get aiGenerate => 'Gerar Playlist';
+
+  @override
+  String get commonCancel => 'Cancelar';
+
+  @override
+  String get commonSave => 'Salvar';
+
+  @override
+  String get commonClose => 'Fechar';
+
+  @override
+  String get sleepTimerTitle => 'Timer para dormir';
+
+  @override
+  String get sleepTimerShort => 'Timer';
+
+  @override
+  String get sleepTimerEndShort => 'Fim';
+
+  @override
+  String sleepTimerMinutes(int minutes) {
+    return '$minutes minutos';
+  }
+
+  @override
+  String get sleepTimerEndOfTrack => 'Ao fim da faixa atual';
+
+  @override
+  String get sleepTimerCancel => 'Desativar timer';
+
+  @override
+  String get queueSaveAsPlaylist => 'Salvar fila como playlist';
+
+  @override
+  String get queueClear => 'Limpar próximas da fila';
+
+  @override
+  String queuePlayNextAdded(String title) {
+    return '\"$title\" tocará a seguir';
+  }
+
+  @override
+  String get importModeSync => 'Sincronizar';
+
+  @override
+  String get importModeCopy => 'Copiar';
+
+  @override
+  String get settingsTitle => 'Configurações';
+
+  @override
+  String get settingsSectionDownloads => 'Downloads';
+
+  @override
+  String get settingsSectionLanguage => 'Idioma';
+
+  @override
+  String get settingsLanguageLabel => 'Idioma do aplicativo';
+
+  @override
+  String get settingsLanguageSystem => 'Padrão do sistema';
+
+  @override
+  String get settingsSectionPrivacyAi => 'Privacidade e IA Opcional';
+
+  @override
+  String get settingsAiOptInTitle => 'Ativar recomendações com IA (OpenRouter)';
+
+  @override
+  String get settingsAiOptInSubtitle =>
+      'Desativado por padrão. Quando ativado, envia um resumo do seu perfil musical ao OpenRouter usando sua própria chave.';
+
+  @override
+  String get settingsAiKeyTitle => 'Chave de API do OpenRouter';
+
+  @override
+  String get settingsAiKeyHint =>
+      'Salva apenas localmente no aparelho. Deixe vazio para remover.';
+
+  @override
+  String get settingsAiKeyConfigured => 'Chave configurada';
+
+  @override
+  String get settingsAiKeyNotSet => 'Não configurada';
+
+  @override
+  String get settingsSectionBackup => 'Backup e Restauração';
+
+  @override
+  String get settingsBackupExport => 'Exportar biblioteca (.json)';
+
+  @override
+  String get settingsBackupExportSubtitle =>
+      'Salva playlists, curtidas, favoritos e histórico';
+
+  @override
+  String get settingsBackupImport => 'Importar backup (.json)';
+
+  @override
+  String get settingsBackupImportSubtitle =>
+      'Restaura playlists e biblioteca de um arquivo de backup';
+
+  @override
+  String settingsBackupExportSuccess(String path) {
+    return 'Backup salvo em: $path';
+  }
+
+  @override
+  String settingsBackupImportSuccess(int tracks, int playlists) {
+    return 'Restauradas $tracks músicas e $playlists playlists!';
+  }
+
+  @override
+  String settingsBackupError(String error) {
+    return 'Erro no backup: $error';
+  }
+
+  @override
+  String get settingsSectionAbout => 'Sobre e Atualizações';
+
+  @override
+  String get settingsCheckUpdates => 'Verificar atualizações';
+
+  @override
+  String get settingsUpdateCheckFailed =>
+      'Não foi possível verificar atualizações agora.';
+
+  @override
+  String settingsUpdateAvailableTitle(String version) {
+    return 'Nova versão disponível ($version)';
+  }
+
+  @override
+  String get settingsUpdateCopyLink => 'Copiar link de download';
+
+  @override
+  String get settingsUpdateLinkCopied => 'Link da release copiado!';
+
+  @override
+  String settingsUpdateUpToDate(String version) {
+    return 'Você já está na versão mais recente (v$version).';
+  }
+
+  @override
+  String get radioShort => 'Rádio';
+
+  @override
+  String get statsWrappedChip => 'Wrapped';
+
+  @override
+  String statsWrappedTitle(int year) {
+    return 'Wrapped $year';
+  }
+
+  @override
+  String get eqTitle => 'Equalizador e Efeitos de Áudio';
+
+  @override
+  String get eqSubtitle => 'EQ de 5 bandas, normalização e crossfade';
+
+  @override
+  String get eqShort => 'EQ';
+
+  @override
+  String get eqReset => 'Resetar';
+
+  @override
+  String get eqLoudness => 'Reforço de volume (Loudness)';
+
+  @override
+  String get eqCrossfade => 'Crossfade entre faixas';
+
+  @override
+  String get eqOff => 'Desligado';
+
+  @override
+  String get localAudioImportTooltip => 'Importar arquivos de áudio locais';
+
+  @override
+  String localAudioImported(int count) {
+    return '$count arquivo(s) de áudio local importado(s)!';
+  }
+
+  @override
+  String localAudioImportError(String error) {
+    return 'Erro ao importar áudio local: $error';
+  }
+
+  @override
+  String get onboardingSlide4Title => '100% Local e Privado por Padrão';
+
+  @override
+  String get onboardingSlide4Subtitle =>
+      'Mixes diários, Rádio Infinita, equalizador e estatísticas rodam localmente no seu aparelho. A IA opcional via OpenRouter vem desativada e você decide se quer usar.';
+
+  @override
+  String get onboardingAiToggleTitle => 'Ativar IA opcional (OpenRouter)';
+
+  @override
+  String get onboardingAiToggleSubtitle =>
+      'Usa sua própria chave de API (ajustável a qualquer momento em Configurações).';
+
+  @override
+  String get watchVideo => 'Ver vídeo desta música';
+
+  @override
+  String get audioOnly => 'Somente áudio';
+
+  @override
+  String get videoUnavailable => 'Vídeo indisponível · Voltar ao áudio';
+
+  @override
+  String get lyricsSourceLanguage => 'Idioma da letra';
+
+  @override
+  String get detectLanguage => 'Detectar automaticamente';
+
+  @override
+  String get translateLyrics => 'Traduzir letra';
+
+  @override
+  String get translationLocal => 'Traduzir neste aparelho';
+
+  @override
+  String get translationInfo =>
+      'Traduza a letra para o idioma do app no próprio aparelho. Pacotes de idiomas podem usar dados móveis. A letra fica no aparelho. A tradução automática pode conter erros.';
+
+  @override
+  String get translationImport => 'Abrir LRC traduzido';
+
+  @override
+  String get translationFailed =>
+      'Tradução indisponível. Tente um LRC sincronizado.';
+
+  @override
+  String get sameLanguage => 'A letra já está no idioma do app';
+
+  @override
+  String get hideTranslation => 'Ocultar tradução';
+
+  @override
+  String get localFiles => 'Arquivos locais';
+
+  @override
+  String get downloadRemove => 'Remover download';
+
+  @override
+  String get downloadSave => 'Baixar offline';
+
+  @override
+  String get playbackFailed => 'Erro ao reproduzir';
+
+  @override
+  String get homeSeeAll => 'Ver todas';
+
+  @override
+  String get coverEditorTitle => 'Editar capa';
+
+  @override
+  String get coverSidebarPreview => 'Na barra lateral';
+
+  @override
+  String get coverModeImage => 'Imagem';
+
+  @override
+  String get coverModeIcon => 'Ícone';
+
+  @override
+  String get coverModeMosaic => 'Mosaico';
+
+  @override
+  String get coverPickIcon => 'Escolha um ícone';
+
+  @override
+  String get coverBackgroundColor => 'Cor de fundo';
+
+  @override
+  String get coverTexture => 'Textura';
+
+  @override
+  String get coverTextureGrain => 'Granulado';
+
+  @override
+  String get coverTextureRadial => 'Brilho radial';
+
+  @override
+  String get coverTextureWaves => 'Ondas';
+
+  @override
+  String get coverTextureSmooth => 'Gradiente suave';
+
+  @override
+  String get coverChooseImage => 'Escolher imagem do dispositivo';
+
+  @override
+  String get coverImageHint =>
+      'Copiada para o armazenamento do app para funcionar offline.';
+
+  @override
+  String coverMosaicReady(int count) {
+    return 'Mosaico 2×2 montado com até 4 capas de álbum ($count disponíveis).';
+  }
+
+  @override
+  String get coverMosaicEmpty =>
+      'Adicione músicas à playlist para montar automaticamente o mosaico de até 4 capas.';
+
+  @override
+  String get coverRestoreDefault => 'Restaurar padrão';
+
+  @override
+  String get coverSaveButton => 'Salvar capa';
+
+  @override
+  String get playlistMenuTitle => 'Playlist';
+
+  @override
+  String get playlistMenuImportTab => 'Importar';
+
+  @override
+  String get playlistSeedCoverHint =>
+      'Uma capa única é gerada automaticamente pelo nome — editável a qualquer momento.';
+
+  @override
+  String get importAnyUrlSubtitle =>
+      'Cole um link público de playlist do Spotify, YouTube ou YouTube Music.';
+
+  @override
+  String get importAnyUrlHint => 'Link de playlist do Spotify ou YouTube...';
+
+  @override
+  String get importAnyUrlError =>
+      'Cole um link de playlist do Spotify ou YouTube.';
 }

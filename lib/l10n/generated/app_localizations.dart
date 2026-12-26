@@ -1140,6 +1140,600 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Generate Playlist'**
   String get aiGenerate;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// No description provided for @sleepTimerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep Timer'**
+  String get sleepTimerTitle;
+
+  /// No description provided for @sleepTimerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get sleepTimerShort;
+
+  /// No description provided for @sleepTimerEndShort.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get sleepTimerEndShort;
+
+  /// No description provided for @sleepTimerMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} minutes'**
+  String sleepTimerMinutes(int minutes);
+
+  /// No description provided for @sleepTimerEndOfTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'End of current track'**
+  String get sleepTimerEndOfTrack;
+
+  /// No description provided for @sleepTimerCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off timer'**
+  String get sleepTimerCancel;
+
+  /// No description provided for @queueSaveAsPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Save queue as playlist'**
+  String get queueSaveAsPlaylist;
+
+  /// No description provided for @queueClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear upcoming queue'**
+  String get queueClear;
+
+  /// No description provided for @queuePlayNextAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" will play next'**
+  String queuePlayNextAdded(String title);
+
+  /// No description provided for @importModeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get importModeSync;
+
+  /// No description provided for @importModeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get importModeCopy;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsSectionDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get settingsSectionDownloads;
+
+  /// No description provided for @settingsSectionLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsSectionLanguage;
+
+  /// No description provided for @settingsLanguageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App language'**
+  String get settingsLanguageLabel;
+
+  /// No description provided for @settingsLanguageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsLanguageSystem;
+
+  /// No description provided for @settingsSectionPrivacyAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & Optional AI'**
+  String get settingsSectionPrivacyAi;
+
+  /// No description provided for @settingsAiOptInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable AI recommendations (OpenRouter)'**
+  String get settingsAiOptInTitle;
+
+  /// No description provided for @settingsAiOptInSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled by default. When enabled, sends a summary of your taste profile to OpenRouter using your own API key.'**
+  String get settingsAiOptInSubtitle;
+
+  /// No description provided for @settingsAiKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenRouter API Key'**
+  String get settingsAiKeyTitle;
+
+  /// No description provided for @settingsAiKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored locally on your device only. Leave empty to clear.'**
+  String get settingsAiKeyHint;
+
+  /// No description provided for @settingsAiKeyConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom key configured'**
+  String get settingsAiKeyConfigured;
+
+  /// No description provided for @settingsAiKeyNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get settingsAiKeyNotSet;
+
+  /// No description provided for @settingsSectionBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & Restore'**
+  String get settingsSectionBackup;
+
+  /// No description provided for @settingsBackupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export library (.json)'**
+  String get settingsBackupExport;
+
+  /// No description provided for @settingsBackupExportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save playlists, liked tracks, favorites, and history'**
+  String get settingsBackupExportSubtitle;
+
+  /// No description provided for @settingsBackupImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import backup (.json)'**
+  String get settingsBackupImport;
+
+  /// No description provided for @settingsBackupImportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore playlists and library from a backup file'**
+  String get settingsBackupImportSubtitle;
+
+  /// No description provided for @settingsBackupExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved to: {path}'**
+  String settingsBackupExportSuccess(String path);
+
+  /// No description provided for @settingsBackupImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {tracks} tracks and {playlists} playlists!'**
+  String settingsBackupImportSuccess(int tracks, int playlists);
+
+  /// No description provided for @settingsBackupError.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup error: {error}'**
+  String settingsBackupError(String error);
+
+  /// No description provided for @settingsSectionAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About & Updates'**
+  String get settingsSectionAbout;
+
+  /// No description provided for @settingsCheckUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get settingsCheckUpdates;
+
+  /// No description provided for @settingsUpdateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check for updates right now.'**
+  String get settingsUpdateCheckFailed;
+
+  /// No description provided for @settingsUpdateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available ({version})'**
+  String settingsUpdateAvailableTitle(String version);
+
+  /// No description provided for @settingsUpdateCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy download link'**
+  String get settingsUpdateCopyLink;
+
+  /// No description provided for @settingsUpdateLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Release download link copied!'**
+  String get settingsUpdateLinkCopied;
+
+  /// No description provided for @settingsUpdateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You are on the latest version (v{version}).'**
+  String settingsUpdateUpToDate(String version);
+
+  /// No description provided for @radioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get radioShort;
+
+  /// No description provided for @statsWrappedChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrapped'**
+  String get statsWrappedChip;
+
+  /// No description provided for @statsWrappedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrapped {year}'**
+  String statsWrappedTitle(int year);
+
+  /// No description provided for @eqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer & Audio Effects'**
+  String get eqTitle;
+
+  /// No description provided for @eqSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'5-band EQ, loudness boost, and crossfade'**
+  String get eqSubtitle;
+
+  /// No description provided for @eqShort.
+  ///
+  /// In en, this message translates to:
+  /// **'EQ'**
+  String get eqShort;
+
+  /// No description provided for @eqReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get eqReset;
+
+  /// No description provided for @eqLoudness.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness boost'**
+  String get eqLoudness;
+
+  /// No description provided for @eqCrossfade.
+  ///
+  /// In en, this message translates to:
+  /// **'Crossfade between tracks'**
+  String get eqCrossfade;
+
+  /// No description provided for @eqOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get eqOff;
+
+  /// No description provided for @localAudioImportTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Import local audio files'**
+  String get localAudioImportTooltip;
+
+  /// No description provided for @localAudioImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} local audio file(s)!'**
+  String localAudioImported(int count);
+
+  /// No description provided for @localAudioImportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error importing local audio: {error}'**
+  String localAudioImportError(String error);
+
+  /// No description provided for @onboardingSlide4Title.
+  ///
+  /// In en, this message translates to:
+  /// **'100% Local & Private by Default'**
+  String get onboardingSlide4Title;
+
+  /// No description provided for @onboardingSlide4Subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily mixes, Infinite Radio, equalizer, and stats run completely on your device. Optional AI via OpenRouter is off by default and always under your control.'**
+  String get onboardingSlide4Subtitle;
+
+  /// No description provided for @onboardingAiToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable optional OpenRouter AI'**
+  String get onboardingAiToggleTitle;
+
+  /// No description provided for @onboardingAiToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your own API key (configurable anytime in Settings).'**
+  String get onboardingAiToggleSubtitle;
+
+  /// No description provided for @watchVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch video for this track'**
+  String get watchVideo;
+
+  /// No description provided for @audioOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio only'**
+  String get audioOnly;
+
+  /// No description provided for @videoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Video unavailable · Back to audio'**
+  String get videoUnavailable;
+
+  /// No description provided for @lyricsSourceLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Original language'**
+  String get lyricsSourceLanguage;
+
+  /// No description provided for @detectLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect automatically'**
+  String get detectLanguage;
+
+  /// No description provided for @translateLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate lyrics'**
+  String get translateLyrics;
+
+  /// No description provided for @translationLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate on this device'**
+  String get translationLocal;
+
+  /// No description provided for @translationInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate lyrics into the app language on-device. Language packs may use mobile data. The lyrics stay on this device. Automatic translations can contain errors.'**
+  String get translationInfo;
+
+  /// No description provided for @translationImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Open translated LRC'**
+  String get translationImport;
+
+  /// No description provided for @translationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching translation. Try a synced LRC file.'**
+  String get translationFailed;
+
+  /// No description provided for @sameLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the app language'**
+  String get sameLanguage;
+
+  /// No description provided for @hideTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide translation'**
+  String get hideTranslation;
+
+  /// No description provided for @localFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Local files'**
+  String get localFiles;
+
+  /// No description provided for @downloadRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove download'**
+  String get downloadRemove;
+
+  /// No description provided for @downloadSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Download for offline listening'**
+  String get downloadSave;
+
+  /// No description provided for @playbackFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback failed'**
+  String get playbackFailed;
+
+  /// No description provided for @homeSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get homeSeeAll;
+
+  /// No description provided for @coverEditorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit cover'**
+  String get coverEditorTitle;
+
+  /// No description provided for @coverSidebarPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'In the sidebar'**
+  String get coverSidebarPreview;
+
+  /// No description provided for @coverModeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get coverModeImage;
+
+  /// No description provided for @coverModeIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get coverModeIcon;
+
+  /// No description provided for @coverModeMosaic.
+  ///
+  /// In en, this message translates to:
+  /// **'Mosaic'**
+  String get coverModeMosaic;
+
+  /// No description provided for @coverPickIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an icon'**
+  String get coverPickIcon;
+
+  /// No description provided for @coverBackgroundColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Background color'**
+  String get coverBackgroundColor;
+
+  /// No description provided for @coverTexture.
+  ///
+  /// In en, this message translates to:
+  /// **'Texture'**
+  String get coverTexture;
+
+  /// No description provided for @coverTextureGrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Grain'**
+  String get coverTextureGrain;
+
+  /// No description provided for @coverTextureRadial.
+  ///
+  /// In en, this message translates to:
+  /// **'Radial glow'**
+  String get coverTextureRadial;
+
+  /// No description provided for @coverTextureWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Waves'**
+  String get coverTextureWaves;
+
+  /// No description provided for @coverTextureSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth gradient'**
+  String get coverTextureSmooth;
+
+  /// No description provided for @coverChooseImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose image from device'**
+  String get coverChooseImage;
+
+  /// No description provided for @coverImageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied safely into app storage so it works offline.'**
+  String get coverImageHint;
+
+  /// No description provided for @coverMosaicReady.
+  ///
+  /// In en, this message translates to:
+  /// **'2×2 mosaic built from up to 4 album covers ({count} available).'**
+  String coverMosaicReady(int count);
+
+  /// No description provided for @coverMosaicEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add songs to this playlist to automatically build a 4-cover mosaic.'**
+  String get coverMosaicEmpty;
+
+  /// No description provided for @coverRestoreDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default'**
+  String get coverRestoreDefault;
+
+  /// No description provided for @coverSaveButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save cover'**
+  String get coverSaveButton;
+
+  /// No description provided for @playlistMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get playlistMenuTitle;
+
+  /// No description provided for @playlistMenuImportTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get playlistMenuImportTab;
+
+  /// No description provided for @playlistSeedCoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A unique cover is generated automatically from the name — editable anytime.'**
+  String get playlistSeedCoverHint;
+
+  /// No description provided for @importAnyUrlSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a public Spotify or YouTube / YouTube Music playlist link.'**
+  String get importAnyUrlSubtitle;
+
+  /// No description provided for @importAnyUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify or YouTube playlist link...'**
+  String get importAnyUrlHint;
+
+  /// No description provided for @importAnyUrlError.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a Spotify or YouTube playlist link.'**
+  String get importAnyUrlError;
 }
 
 class _AppLocalizationsDelegate

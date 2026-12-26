@@ -17,15 +17,21 @@ class StatsScreen extends ConsumerStatefulWidget {
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  int _selectedYear = DateTime.now().year;
   bool _allTime = false;
+  bool _annualWrapped = false;
 
   void _shiftMonth(int delta) {
     setState(() {
       _allTime = false;
-      _selectedMonth = DateTime(
-        _selectedMonth.year,
-        _selectedMonth.month + delta,
-      );
+      if (_annualWrapped) {
+        _selectedYear += delta;
+      } else {
+        _selectedMonth = DateTime(
+          _selectedMonth.year,
+          _selectedMonth.month + delta,
+        );
+      }
     });
   }
 
@@ -33,14 +39,18 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
+    final monthLabel = MaterialLocalizations.of(context).formatMonthYear(_selectedMonth);
     final currentMonth = DateTime(now.year, now.month);
     final canGoNext = !_allTime &&
-        (_selectedMonth.year < currentMonth.year ||
-            (_selectedMonth.year == currentMonth.year &&
-                _selectedMonth.month < currentMonth.month));
+        (_annualWrapped
+            ? _selectedYear < now.year
+            : (_selectedMonth.year < currentMonth.year ||
+                (_selectedMonth.year == currentMonth.year &&
+                    _selectedMonth.month < currentMonth.month)));
 
-    final statsAsync =
-        ref.watch(monthlyStatsProvider(_allTime ? null : _selectedMonth));
+    final statsAsync = _annualWrapped
+        ? ref.watch(annualStatsProvider(_selectedYear))
+        : ref.watch(monthlyStatsProvider(_allTime ? null : _selectedMonth));
 
     return Scaffold(
       appBar: AppBar(
@@ -80,7 +90,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           child: Text(
                             _allTime
                                 ? l10n.statsAllTime
-                                : formatMonthYearPt(_selectedMonth),
+                                : (_annualWrapped
+                                    ? l10n.statsWrappedTitle(_selectedYear)
+                                    : monthLabel),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -107,9 +119,21 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
+                  label: Text(l10n.statsWrappedChip),
+                  selected: _annualWrapped,
+                  onSelected: (selected) => setState(() {
+                    _annualWrapped = selected;
+                    if (selected) _allTime = false;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                ChoiceChip(
                   label: Text(l10n.statsAllChip),
                   selected: _allTime,
-                  onSelected: (selected) => setState(() => _allTime = selected),
+                  onSelected: (selected) => setState(() {
+                    _allTime = selected;
+                    if (selected) _annualWrapped = false;
+                  }),
                 ),
               ],
             ),
@@ -156,7 +180,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             _allTime
                                 ? l10n.statsEmptyAll
                                 : l10n.statsEmptyMonth(
-                                    formatMonthYearPt(_selectedMonth),
+                                    _annualWrapped ? _selectedYear.toString() : monthLabel,
                                   ),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -179,7 +203,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   );
                 }
 
-                return _StatsContent(stats: stats);
+                return _StatsContent(stats: stats, annual: _annualWrapped);
               },
             ),
           ),
@@ -192,7 +216,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 class _StatsContent extends ConsumerWidget {
   final MonthlyListeningStats stats;
 
-  const _StatsContent({required this.stats});
+  final bool annual;
+
+  const _StatsContent({required this.stats, required this.annual});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -238,7 +264,7 @@ class _StatsContent extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    stats.month == null
+                    annual || stats.month == null
                         ? l10n.statsTotalTime
                         : l10n.statsMonthTime,
                     style: const TextStyle(

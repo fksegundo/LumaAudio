@@ -9,9 +9,11 @@ import '../../data/models/ai_recommendations.dart';
 import '../../core/widgets/luma_brand.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../ai/create_ai_playlist_sheet.dart';
+import '../library/edit_playlist_cover_dialog.dart';
+import '../library/playlist_action_sheet.dart';
 import '../shared/artist_navigation.dart';
+import '../shared/playlist_cover_widget.dart';
 import '../shared/track_tile.dart';
-import '../spotify_import/import_spotify_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -45,10 +47,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _refreshAiFeed() async {
     setState(() => _refreshingAi = true);
     try {
-      await ref
-          .read(aiRecommendationServiceProvider)
-          .getPersonalizedHome(forceRefresh: true);
-      ref.invalidate(aiHomeFeedProvider);
+      final aiEnabled = ref.read(aiRecommendationsEnabledProvider).value ?? false;
+      if (aiEnabled) {
+        await ref
+            .read(aiRecommendationServiceProvider)
+            .getPersonalizedHome(forceRefresh: true);
+        ref.invalidate(aiHomeFeedProvider);
+      }
+      ref.invalidate(localHomeRecommendationsProvider);
     } catch (e) {
       if (mounted) {
         final l10n = AppLocalizations.of(context);
@@ -84,11 +90,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final playlists = ref.watch(playlistsProvider).value ?? const [];
+    final mosaicMap = ref.watch(playlistMosaicCoversProvider).value ?? const {};
     final recentTracks = ref.watch(recentTracksProvider).value ?? const [];
     final downloaded = ref.watch(downloadedTracksProvider).value ?? const [];
     final favoriteArtists =
         ref.watch(favoriteArtistsProvider).value ?? const [];
+    final aiConfigured = ref.watch(aiConfiguredProvider);
     final aiFeedAsync = ref.watch(aiHomeFeedProvider);
+    final localRecAsync = ref.watch(localHomeRecommendationsProvider);
+    final effectiveFeedAsync = aiConfigured
+        ? aiFeedAsync
+        : localRecAsync.whenData(
+            (local) => AiHomeFeed(
+              headline: '',
+              mixes: local.mixes,
+              discoverTracks: local.discoverTracks,
+              modelUsed: 'local',
+              generatedAt: DateTime.now(),
+            ),
+          );
 
     final seenArtists = <String>{};
     final dashboardArtists = <_HomeArtistItem>[];
@@ -98,8 +118,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       String? thumbnailUrl,
     }) {
       if (dashboardArtists.length >= 10) return;
-      final primary = extractPrimaryArtist(rawName).trim();
-      final displayName = primary.isNotEmpty ? primary : rawName.trim();
+      final displayName = rawName
+          .split(RegExp(r',|;|&|\bfeat\.?\b|\bpart\.?\b', caseSensitive: false))
+          .first
+          .trim();
       if (displayName.isEmpty) return;
       final key = normalizeArtistName(displayName);
       if (key.isEmpty || !seenArtists.add(key)) return;
@@ -125,11 +147,416 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         thumbnailUrl: track.thumbnailUrl,
       );
     }
-    final aiDiscover = aiFeedAsync.value?.discoverTracks ?? const [];
+    final aiDiscover = effectiveFeedAsync.value?.discoverTracks ?? const [];
     for (final track in aiDiscover) {
       addDashboardArtist(
         rawName: track.artist,
         thumbnailUrl: track.thumbnailUrl,
+      );
+    }
+
+    final isDesktop = MediaQuery.of(context).size.width >= 840;
+    if (isDesktop) {
+      final mixes = effectiveFeedAsync.value?.mixes ?? const <AiMixModel>[];
+      final usedMixCovers = <String>{};
+      final mixCovers = <String?>[];
+      for (final mix in mixes) {
+        String? chosen;
+        for (final t in mix.tracks) {
+          final url = t.thumbnailUrl;
+          if (url != null && url.isNotEmpty && usedMixCovers.add(url)) {
+            chosen = url;
+            break;
+          }
+        }
+        chosen ??= mix.tracks.isNotEmpty ? mix.tracks.first.thumbnailUrl : null;
+        mixCovers.add(chosen);
+      }
+      return Scaffold(
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(28, 10, 28, 16),
+          children: [
+            // Desktop Header Row
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _greeting(l10n),
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
+                  ),
+                ),
+                if (aiConfigured) ...[
+                  OutlinedButton.icon(
+                    onPressed: () => showCreateAiPlaylistSheet(context),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                    label: Text(l10n.tooltipCreateAiPlaylist),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                ElevatedButton.icon(
+                  onPressed: () => showPlaylistActionSheet(context),
+                  icon: const Icon(Icons.add_rounded, size: 19),
+                  label: Text(l10n.libraryNewPlaylist),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: LumaColors.accent,
+                    foregroundColor: const Color(0xFF06080D),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // Suas Playlists (Square Cards)
+            if (playlists.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.homeYourPlaylists,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/library'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: LumaColors.accent,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: Text('${l10n.homeSeeAll} →'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 182,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: playlists.length > 8 ? 8 : playlists.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  itemBuilder: (context, index) {
+                    final playlist = playlists[index];
+                    final mosaic = mosaicMap[playlist.id] ?? const <String>[];
+                    return SizedBox(
+                      width: 136,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () =>
+                            context.go('/library/playlist/${playlist.id}'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                PlaylistCoverWidget(
+                                  coverUrl: playlist.coverUrl,
+                                  playlistName: playlist.name,
+                                  mosaicTrackUrls: mosaic,
+                                  size: 136,
+                                  radius: 12,
+                                ),
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: Material(
+                                    color: Colors.black.withValues(alpha: 0.62),
+                                    borderRadius: BorderRadius.circular(7),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(7),
+                                      onTap: () => showEditPlaylistCoverModal(
+                                        context,
+                                        playlist: playlist,
+                                        mosaicTrackUrls: mosaic,
+                                      ),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(5),
+                                        child: Icon(
+                                          Icons.edit_outlined,
+                                          size: 14,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              playlist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              l10n.homeTrackCount(playlist.trackCount),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: LumaColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            // Feito para você (Full-bleed Cover Banners with Dark Overlay)
+            if (mixes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: LumaColors.accent,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      l10n.homeMadeForYou,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: _refreshingAi
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: LumaColors.accent,
+                            ),
+                          )
+                        : const Icon(Icons.refresh_rounded, size: 18),
+                    tooltip: l10n.tooltipRefreshRecommendations,
+                    onPressed: _refreshingAi ? null : _refreshAiFeed,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 86,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: mixes.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  itemBuilder: (context, index) {
+                    final mix = mixes[index];
+                    final colors = _moodColors(mix.mood);
+                    final cover = mixCovers[index];
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        if (mix.tracks.isNotEmpty) {
+                          ref
+                              .read(audioHandlerProvider)
+                              .playTracks(mix.tracks, startIndex: 0);
+                        }
+                      },
+                      child: Container(
+                        width: 290,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.10),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (cover != null && cover.isNotEmpty)
+                              TrackArtwork(
+                                url: cover,
+                                size: 290,
+                                radius: 0,
+                              )
+                            else
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: colors,
+                                  ),
+                                ),
+                              ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  stops: const [0.0, 0.45, 1.0],
+                                  colors: [
+                                    Colors.black.withValues(alpha: 0.18),
+                                    Colors.black.withValues(alpha: 0.45),
+                                    Colors.black.withValues(alpha: 0.86),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 10, 12, 11),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          mix.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15.5,
+                                            color: Colors.white,
+                                            shadows: [
+                                              Shadow(
+                                                color: Colors.black87,
+                                                blurRadius: 8,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (mix.subtitle.isNotEmpty) ...[
+                                          const SizedBox(height: 1),
+                                          Text(
+                                            mix.subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.78),
+                                              fontSize: 11.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.24),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.play_arrow_rounded,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            // Artistas
+            if (dashboardArtists.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.homeArtists,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 98,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: dashboardArtists.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 20),
+                  itemBuilder: (context, index) {
+                    final item = dashboardArtists[index];
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => openArtistPage(
+                        context,
+                        artistId: item.id,
+                        artistName: item.name,
+                      ),
+                      child: SizedBox(
+                        width: 82,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TrackArtwork(
+                              url: item.thumbnailUrl,
+                              size: 72,
+                              radius: 36,
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              item.name,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
       );
     }
 
@@ -146,44 +573,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.auto_awesome_rounded),
-                tooltip: l10n.tooltipCreateAiPlaylist,
-                onPressed: () => showCreateAiPlaylistSheet(context),
-              ),
+              if (aiConfigured)
+                IconButton(
+                  icon: const Icon(Icons.auto_awesome_rounded),
+                  tooltip: l10n.tooltipCreateAiPlaylist,
+                  onPressed: () => showCreateAiPlaylistSheet(context),
+                ),
               IconButton(
                 icon: const Icon(Icons.playlist_add_rounded),
-                tooltip: l10n.tooltipImportSpotify,
-                onPressed: () => showImportSpotifySheet(context),
+                tooltip: l10n.tooltipNewPlaylist,
+                onPressed: () => showPlaylistActionSheet(context),
+              ),
+              IconButton(
+                icon: const Icon(Icons.settings_outlined),
+                tooltip: l10n.settingsTitle,
+                onPressed: () => context.push('/settings'),
               ),
             ],
-          ),
-          // Quick action cards
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _QuickActionCard(
-                      icon: Icons.sync_rounded,
-                      title: l10n.actionImportSpotify,
-                      accentColor: LumaColors.accent,
-                      onTap: () => showImportSpotifySheet(context),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickActionCard(
-                      icon: Icons.auto_awesome_rounded,
-                      title: l10n.actionCreateAi,
-                      accentColor: LumaColors.indigo,
-                      onTap: () => showCreateAiPlaylistSheet(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
           // User playlists grid
           if (playlists.isNotEmpty) ...[
@@ -202,11 +608,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 300,
+                  mainAxisExtent: 60,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: 3.1,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -223,8 +629,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         clipBehavior: Clip.antiAlias,
                         child: Row(
                           children: [
-                            TrackArtwork(
-                              url: playlist.coverUrl,
+                            PlaylistCoverWidget(
+                              coverUrl: playlist.coverUrl,
+                              playlistName: playlist.name,
+                              mosaicTrackUrls:
+                                  mosaicMap[playlist.id] ?? const [],
                               size: 56,
                               radius: 0,
                             ),
@@ -351,7 +760,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
-          aiFeedAsync.when(
+          effectiveFeedAsync.when(
             loading: () => SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
@@ -628,61 +1037,4 @@ class _HomeArtistItem {
     required this.name,
     this.thumbnailUrl,
   });
-}
-
-class _QuickActionCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final Color accentColor;
-  final VoidCallback onTap;
-
-  const _QuickActionCard({
-    required this.icon,
-    required this.title,
-    required this.accentColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              accentColor.withValues(alpha: 0.25),
-              LumaColors.surfaceElevated,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: accentColor,
-              child: Icon(icon, color: Colors.black, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  height: 1.15,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

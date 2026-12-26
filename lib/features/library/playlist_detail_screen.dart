@@ -9,7 +9,9 @@ import '../../core/theme/luma_theme.dart';
 import '../../data/models/playlist.dart';
 import '../../data/models/track.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../shared/playlist_cover_widget.dart';
 import '../shared/track_tile.dart';
+import 'edit_playlist_cover_dialog.dart';
 
 class PlaylistDetailScreen extends ConsumerStatefulWidget {
   final String playlistId;
@@ -176,8 +178,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final playlist = ref.watch(playlistDetailProvider(widget.playlistId)).value;
     final tracks =
         ref.watch(playlistTracksProvider(widget.playlistId)).value ?? const [];
-    final suggestionsAsync =
-        ref.watch(playlistAiSuggestionsProvider(widget.playlistId));
+    final aiConfigured = ref.watch(aiConfiguredProvider);
+    final suggestionsAsync = aiConfigured
+        ? ref.watch(playlistAiSuggestionsProvider(widget.playlistId))
+        : const AsyncValue<List<TrackModel>>.data(const []);
 
     if (playlist == null) {
       return Scaffold(
@@ -198,6 +202,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             pinned: true,
             backgroundColor: LumaColors.background,
             actions: [
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                tooltip: l10n.coverEditorTitle,
+                onPressed: () => showEditPlaylistCoverModal(
+                  context,
+                  playlist: playlist,
+                  mosaicTrackUrls: tracks
+                      .map((t) => t.thumbnailUrl)
+                      .whereType<String>()
+                      .toList(),
+                ),
+              ),
               if (playlist.isSpotify &&
                   (playlist.externalSourceId?.startsWith('spotify:playlist:') ??
                       false))
@@ -240,13 +256,45 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const SizedBox(height: 24),
-                      TrackArtwork(
-                        url: playlist.coverUrl ??
-                            (tracks.isNotEmpty
-                                ? tracks.first.thumbnailUrl
-                                : null),
-                        size: 132,
-                        radius: 10,
+                      GestureDetector(
+                        onTap: () => showEditPlaylistCoverModal(
+                          context,
+                          playlist: playlist,
+                          mosaicTrackUrls: tracks
+                              .map((t) => t.thumbnailUrl)
+                              .whereType<String>()
+                              .toList(),
+                        ),
+                        child: Stack(
+                          children: [
+                            PlaylistCoverWidget(
+                              coverUrl: playlist.coverUrl,
+                              playlistName: playlist.name,
+                              mosaicTrackUrls: tracks
+                                  .map((t) => t.thumbnailUrl)
+                                  .whereType<String>()
+                                  .toList(),
+                              size: 132,
+                              radius: 12,
+                            ),
+                            Positioned(
+                              right: 6,
+                              bottom: 6,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.edit_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -393,7 +441,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 childCount: tracks.length,
               ),
             ),
-          // Spotify-style end-of-playlist AI recommendations
+          // Spotify-style end-of-playlist AI recommendations (only when AI is configured)
+          if (aiConfigured) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 28, 8, 6),
@@ -533,6 +582,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               );
             },
           ),
+          ],
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),

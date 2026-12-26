@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,8 +8,10 @@ import '../../core/theme/luma_theme.dart';
 import '../../core/widgets/luma_brand.dart';
 import '../../data/models/track.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../services/import/local_audio_import_service.dart';
+import '../shared/playlist_cover_widget.dart';
 import '../shared/track_tile.dart';
-import '../spotify_import/import_spotify_sheet.dart';
+import 'playlist_action_sheet.dart';
 
 enum _LibraryFilter { all, playlists, albums, artists, liked, offline }
 
@@ -106,37 +109,32 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  Future<void> _showCreatePlaylistDialog() async {
+  Future<void> _importLocalAudio() async {
     final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: LumaColors.surfaceElevated,
-        title: Text(l10n.libraryNewPlaylist),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: l10n.libraryPlaylistNameHint),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: Text(l10n.create),
-          ),
-        ],
-      ),
-    );
-    if (name != null && name.isNotEmpty) {
-      final created = await ref
-          .read(libraryRepositoryProvider)
-          .createLocalPlaylist(name: name);
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: LocalAudioImportService.supportedExtensions.toList(),
+      );
+      if (files.isEmpty) return;
+      final paths = files.map((f) => f.path).whereType<String>().toList();
+      if (paths.isEmpty) return;
+
+      final result = await ref
+          .read(localAudioImportServiceProvider)
+          .importFilePaths(paths);
       if (mounted) {
-        context.go('/library/playlist/${created.id}');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.localAudioImported(result.importedCount)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.localAudioImportError(e.toString()))),
+        );
       }
     }
   }
@@ -253,6 +251,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final playlists = ref.watch(playlistsProvider).value ?? const [];
+    final mosaicMap = ref.watch(playlistMosaicCoversProvider).value ?? const {};
     final favAlbums = ref.watch(favoriteAlbumsProvider).value ?? const [];
     final favArtists = ref.watch(favoriteArtistsProvider).value ?? const [];
     final liked = ref.watch(likedTracksProvider).value ?? const [];
@@ -264,14 +263,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         title: Text(l10n.libraryTitle),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync_rounded),
-            tooltip: l10n.tooltipImportSpotify,
-            onPressed: () => showImportSpotifySheet(context),
+            icon: const Icon(Icons.folder_open_rounded),
+            tooltip: l10n.localAudioImportTooltip,
+            onPressed: _importLocalAudio,
           ),
           IconButton(
             icon: const Icon(Icons.add_rounded),
             tooltip: l10n.tooltipNewPlaylist,
-            onPressed: _showCreatePlaylistDialog,
+            onPressed: () => showPlaylistActionSheet(context),
           ),
           IconButton(
             icon: const Icon(Icons.info_outline_rounded),
@@ -355,14 +354,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                       title: Text(l10n.libraryImportSpotifyTitle),
                       subtitle: Text(l10n.libraryImportSpotifySubtitle),
-                      onTap: () => showImportSpotifySheet(context),
+                      onTap: () =>
+                          showPlaylistActionSheet(context, initialTab: 1),
                     ),
                   ...playlists.map(
                     (playlist) => ListTile(
-                      leading: TrackArtwork(
-                        url: playlist.coverUrl,
+                      leading: PlaylistCoverWidget(
+                        coverUrl: playlist.coverUrl,
+                        playlistName: playlist.name,
+                        mosaicTrackUrls: mosaicMap[playlist.id] ?? const [],
                         size: 52,
-                        radius: 6,
+                        radius: 8,
                       ),
                       title: Text(
                         playlist.name,

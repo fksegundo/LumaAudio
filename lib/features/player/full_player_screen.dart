@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'track_video.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +9,13 @@ import 'package:palette_generator/palette_generator.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/utils/artwork_url.dart';
+import '../../data/models/track.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../services/audio/luma_audio_handler.dart';
 import '../shared/track_tile.dart';
+import 'equalizer_sheet.dart';
 import 'lyrics_view.dart';
+import 'sleep_timer_sheet.dart';
 
 class FullPlayerScreen extends ConsumerStatefulWidget {
   const FullPlayerScreen({super.key});
@@ -23,6 +28,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
   Color _dominantColor = LumaColors.surfaceElevated;
   String? _lastPaletteUrl;
   bool _showLyrics = false;
+  String? _videoId;
 
   Future<void> _updatePalette(String? url) async {
     if (url == _lastPaletteUrl) return;
@@ -72,74 +78,169 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
     return '${l10n.playerOffline} • $ext';
   }
 
+  void _openSleepTimerSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: LumaColors.surface,
+      builder: (_) => const SleepTimerSheet(),
+    );
+  }
+
+  void _cycleSpeed(double currentSpeed) {
+    const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+    final next = speeds.firstWhere(
+      (s) => s > currentSpeed + 0.05,
+      orElse: () => speeds.first,
+    );
+    ref.read(audioHandlerProvider).setPlaybackSpeed(next);
+  }
+
+  Future<void> _saveQueueAsPlaylist(
+    BuildContext context,
+    List<dynamic> queueTracks,
+  ) async {
+    if (queueTracks.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final repo = ref.read(libraryRepositoryProvider);
+    final now = DateTime.now();
+    final name =
+        '${l10n.playerQueueTitle} ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}';
+    final playlist = await repo.createLocalPlaylist(
+      name: name,
+      coverUrl: queueTracks.first.thumbnailUrl as String?,
+    );
+    for (var i = 0; i < queueTracks.length; i++) {
+      await repo.addTrackToPlaylist(playlist.id, queueTracks[i], position: i);
+    }
+    if (context.mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.homePlaylistSaved(name))),
+      );
+    }
+  }
+
   void _openQueueSheet(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: LumaColors.surface,
+      isScrollControlled: true,
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final queue = ref.watch(currentQueueProvider).value ?? const [];
           final currentIndex = ref.watch(currentIndexProvider).value ?? -1;
+          final handler = ref.read(audioHandlerProvider);
           return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: Text(
-                    l10n.playerQueueTitle,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.72,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.playerQueueTitle,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (queue.isNotEmpty) ...[
+                          IconButton(
+                            tooltip: l10n.queueSaveAsPlaylist,
+                            icon: const Icon(Icons.playlist_add_rounded),
+                            onPressed: () =>
+                                _saveQueueAsPlaylist(context, queue),
+                          ),
+                          IconButton(
+                            tooltip: l10n.queueClear,
+                            icon: const Icon(Icons.clear_all_rounded),
+                            onPressed: () =>
+                                handler.clearQueue(keepCurrent: true),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ),
-                const Divider(height: 1),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: queue.length,
-                    itemBuilder: (context, i) {
-                      final item = queue[i];
-                      final active = i == currentIndex;
-                      return ListTile(
-                        leading: TrackArtwork(
-                          url: item.thumbnailUrl,
-                          size: 42,
-                          radius: 6,
-                        ),
-                        title: Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: active
-                                ? LumaColors.accent
-                                : LumaColors.textPrimary,
-                            fontWeight:
-                                active ? FontWeight.w700 : FontWeight.w500,
+                  const Divider(height: 1),
+                  Flexible(
+                    child: ReorderableListView.builder(
+                      shrinkWrap: true,
+                      buildDefaultDragHandles: false,
+                      itemCount: queue.length,
+                      onReorder: handler.reorderQueue,
+                      itemBuilder: (context, i) {
+                        final item = queue[i];
+                        final active = i == currentIndex;
+                        return Dismissible(
+                          key: ValueKey('queue_${item.id}_$i'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 20),
+                            color: Colors.redAccent.withValues(alpha: 0.2),
+                            child: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: Colors.redAccent,
+                            ),
                           ),
-                        ),
-                        subtitle: Text(
-                          item.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: LumaColors.textSecondary,
-                            fontSize: 12,
+                          onDismissed: (_) => handler.removeFromQueue(i),
+                          child: ListTile(
+                            leading: TrackArtwork(
+                              url: item.thumbnailUrl,
+                              size: 42,
+                              radius: 6,
+                            ),
+                            title: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: active
+                                    ? LumaColors.accent
+                                    : LumaColors.textPrimary,
+                                fontWeight:
+                                    active ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                            subtitle: Text(
+                              item.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: LumaColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: ReorderableDragStartListener(
+                              index: i,
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.drag_handle_rounded,
+                                  color: LumaColors.textMuted,
+                                ),
+                              ),
+                            ),
+                            onTap: () {
+                              handler.skipToQueueItem(i);
+                              Navigator.pop(context);
+                            },
                           ),
-                        ),
-                        onTap: () {
-                          ref.read(audioHandlerProvider).skipToQueueItem(i);
-                          Navigator.pop(context);
-                        },
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -159,6 +260,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
       _updatePalette(track.thumbnailUrl);
     });
 
+    if (_videoId != track.id) _videoId = null;
+    final watching = _videoId != null;
     final persisted = ref.watch(trackByIdProvider(track.id)).value ?? track;
     final isPlaying = ref.watch(isPlayingProvider).value ?? false;
     final isLoading = ref.watch(isLoadingAudioProvider).value ?? false;
@@ -172,6 +275,12 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
     final task = tasksMap[track.id];
     final progressMap = ref.watch(downloadProgressProvider).value ?? const {};
     final downloadProgress = task?.progress ?? progressMap[track.id];
+    final speed = ref.watch(playbackSpeedProvider).value ?? 1.0;
+    final sleepRemaining = ref.watch(sleepTimerRemainingProvider).value;
+    final sleepEndOfTrack = ref.watch(sleepAtEndOfTrackProvider).value ?? false;
+    final sleepActive = sleepRemaining != null || sleepEndOfTrack;
+    final radioActive = ref.watch(radioModeProvider).value ?? false;
+    final eqEnabled = ref.watch(equalizerStateProvider).value?.enabled ?? false;
 
     final maxMs = duration.inMilliseconds > 0
         ? duration.inMilliseconds.toDouble()
@@ -207,13 +316,24 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                 children: [
                   SizedBox(
                     width: 88,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
+                    child: Row(children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
-                    ),
+                      if ((Platform.isAndroid || Platform.isIOS) && !TrackModel.isLocalId(track.id))
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(watching ? Icons.music_note_rounded : Icons.ondemand_video_rounded,
+                            color: watching ? LumaColors.accent : null),
+                          tooltip: watching ? l10n.audioOnly : l10n.watchVideo,
+                          onPressed: () => setState(() {
+                            _showLyrics = false;
+                            _videoId = watching ? null : track.id;
+                          }),
+                        ),
+                    ]),
                   ),
                   Expanded(
                     child: Column(
@@ -263,7 +383,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                           ),
                           tooltip: l10n.tooltipSyncedLyrics,
                           onPressed: () =>
-                              setState(() => _showLyrics = !_showLyrics),
+                              setState(() { _videoId = null; _showLyrics = !_showLyrics; }),
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
@@ -281,7 +401,16 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                 flex: 12,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 260),
-                  child: _showLyrics
+                  child: watching
+                      ? TrackVideo(
+                          key: ValueKey('video_${track.id}'),
+                          id: track.id,
+                          position: position,
+                          playing: isPlaying,
+                          speed: speed,
+                          close: () => setState(() => _videoId = null),
+                        )
+                      : _showLyrics
                       ? LyricsView(
                           key: ValueKey('lyrics_${track.id}'),
                           track: track,
@@ -320,7 +449,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                       children: [
                         Text(
                           track.title,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 22,
@@ -403,7 +532,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                         ],
                       ),
                     )
-                  else
+                  else if (!TrackModel.isLocalId(track.id))
                     IconButton(
                       icon: Icon(
                         persisted.isDownloaded
@@ -545,7 +674,85 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              FittedBox(fit: BoxFit.scaleDown, child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => _cycleSpeed(speed),
+                    icon: const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(
+                      '${speed.toStringAsFixed(speed == speed.roundToDouble() ? 1 : 2)}x',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: speed != 1.0
+                          ? LumaColors.accent
+                          : LumaColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton.icon(
+                    onPressed: () => _openSleepTimerSheet(context),
+                    icon: Icon(
+                      sleepActive
+                          ? Icons.bedtime_rounded
+                          : Icons.bedtime_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      sleepRemaining != null
+                          ? '${sleepRemaining.inMinutes + 1}m'
+                          : (sleepEndOfTrack
+                              ? l10n.sleepTimerEndShort
+                              : l10n.sleepTimerShort),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: sleepActive
+                          ? LumaColors.accent
+                          : LumaColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton.icon(
+                    onPressed: () =>
+                        ref.read(audioHandlerProvider).toggleRadioMode(),
+                    icon: Icon(
+                      radioActive ? Icons.radio_rounded : Icons.radio_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      l10n.radioShort,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: radioActive
+                          ? LumaColors.accent
+                          : LumaColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton.icon(
+                    onPressed: () => showEqualizerSheet(context),
+                    icon: const Icon(Icons.equalizer_rounded, size: 18),
+                    label: Text(
+                      l10n.eqShort,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: eqEnabled
+                          ? LumaColors.accent
+                          : LumaColors.textSecondary,
+                    ),
+                  ),
+                ],
+              )),
+              const SizedBox(height: 12),
             ],
           ),
         ),

@@ -33,6 +33,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
   final TextEditingController _csvNameController = TextEditingController();
 
   bool _importing = false;
+  PlaylistImportMode _importMode = PlaylistImportMode.sync;
   ImportProgress? _progress;
   String? _error;
 
@@ -82,7 +83,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
     }
     final stream = ref
         .read(spotifyImportServiceProvider)
-        .importFromSpotifyUrl(input);
+        .importFromSpotifyUrl(input, mode: _importMode);
     await _consumeImportStream(stream);
   }
 
@@ -167,7 +168,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 130,
+            height: 196,
             child: TabBarView(
               controller: _tabController,
               children: [
@@ -182,10 +183,35 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
                         prefixIcon: Icon(Icons.link_rounded),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    SegmentedButton<PlaylistImportMode>(
+                      segments: [
+                        ButtonSegment<PlaylistImportMode>(
+                          value: PlaylistImportMode.sync,
+                          icon: const Icon(Icons.sync_rounded, size: 16),
+                          label: Text(l10n.importModeSync),
+                        ),
+                        ButtonSegment<PlaylistImportMode>(
+                          value: PlaylistImportMode.copy,
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          label: Text(l10n.importModeCopy),
+                        ),
+                      ],
+                      selected: {_importMode},
+                      onSelectionChanged: _importing
+                          ? null
+                          : (selection) => setState(
+                                () => _importMode = selection.first,
+                              ),
+                    ),
+                    const SizedBox(height: 10),
                     ElevatedButton.icon(
                       onPressed: _importing ? null : _startUrlImport,
-                      icon: const Icon(Icons.sync_rounded),
+                      icon: Icon(
+                        _importMode == PlaylistImportMode.sync
+                            ? Icons.sync_rounded
+                            : Icons.download_rounded,
+                      ),
                       label: Text(l10n.importButton),
                     ),
                   ],

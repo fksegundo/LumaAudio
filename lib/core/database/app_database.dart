@@ -104,6 +104,18 @@ class FavoriteAlbums extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class AffinitySignals extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get trackId => text()();
+  TextColumn get artistName => text()();
+
+  /// One of: like (+10), add_to_playlist (+8), replay (+5),
+  /// complete_80 (+3), early_skip (-5), unlike (-8).
+  TextColumn get signalType => text()();
+  IntColumn get weight => integer()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(
   tables: [
     Tracks,
@@ -114,13 +126,14 @@ class FavoriteAlbums extends Table {
     AiCache,
     FavoriteArtists,
     FavoriteAlbums,
+    AffinitySignals,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -138,6 +151,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 4) {
             await m.addColumn(playHistory, playHistory.listenedMs);
+          }
+          if (from < 5) {
+            await m.createTable(affinitySignals);
           }
         },
         beforeOpen: (details) async {

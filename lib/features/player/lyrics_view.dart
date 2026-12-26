@@ -1,3 +1,10 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+
+import '../../data/sources/lyrics_client.dart';
+import '../../services/lyrics_translation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +23,119 @@ class LyricsView extends ConsumerStatefulWidget {
 }
 
 class _LyricsViewState extends ConsumerState<LyricsView> {
+  List<String>? _translated;
+  bool _visible = false;
+  bool _busy = false;
+
+  Future<void> _toggle(List<LyricLine> lines) async {
+    if (_translated != null) {
+      setState(() {
+        _visible = !_visible;
+        _lastActiveIndex = -1;
+      });
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final lang = Localizations.localeOf(context).languageCode;
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    String? sourceCode;
+    final machine = mobile
+        ? await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text(l10n.translateLyrics),
+              scrollable: true,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(l10n.translationInfo),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: 'auto',
+                    decoration: InputDecoration(
+                      labelText: l10n.lyricsSourceLanguage,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'auto',
+                        child: Text(l10n.detectLanguage),
+                      ),
+                      for (final entry in const {
+                        'en': 'English',
+                        'pt': 'Português',
+                        'es': 'Español',
+                      }.entries)
+                        if (entry.key != lang)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                    ],
+                    onChanged: (value) =>
+                        sourceCode = value == 'auto' ? null : value,
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(l10n.commonCancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(l10n.translationImport),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(l10n.translationLocal),
+                ),
+              ],
+            ),
+          )
+        : false;
+    if (machine == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final List<String> result;
+      if (machine) {
+        result = await translateOnDevice(
+          lines,
+          lang,
+          () => !mounted,
+          sourceCode: sourceCode,
+        );
+      } else {
+        final files = await FilePicker.pickFiles(type: FileType.any);
+        if (files.isEmpty || files.first.path == null) return;
+        final file = File(files.first.path!);
+        if (await file.length() > 1024 * 1024) throw const FormatException();
+        result = alignSubtitles(
+          lines,
+          LyricsClient.parseLrc(await file.readAsString()),
+        );
+      }
+      if (!mounted) return;
+      if (!result.any((v) => v.isNotEmpty)) throw const FormatException();
+      setState(() {
+        _translated = result;
+        _visible = true;
+        _lastActiveIndex = -1;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is SameLanguage ? l10n.sameLanguage : l10n.translationFailed,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _lineKeys = {};
   int _lastActiveIndex = -1;
@@ -156,14 +276,36 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                         ),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      l10n.lyricsTapToSeek,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: LumaColors.textMuted,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        l10n.lyricsTapToSeek,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: LumaColors.textMuted,
+                        ),
                       ),
                     ),
+                    if (_busy)
+                      const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: _visible
+                            ? l10n.hideTranslation
+                            : l10n.translateLyrics,
+                        icon: Icon(
+                          Icons.translate_rounded,
+                          color: _visible
+                              ? LumaColors.accent
+                              : LumaColors.textSecondary,
+                        ),
+                        onPressed: () => _toggle(lyrics.syncedLines),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -196,8 +338,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                               ),
                               decoration: isActive
                                   ? BoxDecoration(
-                                      color: LumaColors.accent
-                                          .withValues(alpha: 0.14),
+                                      color: LumaColors.accent.withValues(
+                                        alpha: 0.14,
+                                      ),
                                       borderRadius: BorderRadius.circular(10),
                                       border: const Border(
                                         left: BorderSide(
@@ -207,20 +350,42 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                                       ),
                                     )
                                   : null,
-                              child: Text(
-                                line.text,
-                                style: TextStyle(
-                                  fontSize: isActive ? 20 : 16.5,
-                                  fontWeight: isActive
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  height: 1.32,
-                                  color: isActive
-                                      ? LumaColors.cyan
-                                      : (isPast
-                                          ? Colors.white54
-                                          : Colors.white30),
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    line.text,
+                                    style: TextStyle(
+                                      fontSize: isActive ? 20 : 16.5,
+                                      fontWeight: isActive
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      height: 1.32,
+                                      color: isActive
+                                          ? LumaColors.cyan
+                                          : (isPast
+                                                ? Colors.white54
+                                                : Colors.white30),
+                                    ),
+                                  ),
+                                  if (_visible &&
+                                      index < _translated!.length &&
+                                      _translated![index].isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Text(
+                                        _translated![index],
+                                        style: TextStyle(
+                                          fontSize: isActive ? 14 : 13,
+                                          height: 1.3,
+                                          fontWeight: FontWeight.w500,
+                                          color: isActive
+                                              ? Colors.white
+                                              : Colors.white54,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           );

@@ -3147,6 +3147,409 @@ class FavoriteAlbumsCompanion extends UpdateCompanion<FavoriteAlbum> {
   }
 }
 
+class $AffinitySignalsTable extends AffinitySignals
+    with TableInfo<$AffinitySignalsTable, AffinitySignal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AffinitySignalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _trackIdMeta = const VerificationMeta(
+    'trackId',
+  );
+  @override
+  late final GeneratedColumn<String> trackId = GeneratedColumn<String>(
+    'track_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _artistNameMeta = const VerificationMeta(
+    'artistName',
+  );
+  @override
+  late final GeneratedColumn<String> artistName = GeneratedColumn<String>(
+    'artist_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _signalTypeMeta = const VerificationMeta(
+    'signalType',
+  );
+  @override
+  late final GeneratedColumn<String> signalType = GeneratedColumn<String>(
+    'signal_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weightMeta = const VerificationMeta('weight');
+  @override
+  late final GeneratedColumn<int> weight = GeneratedColumn<int>(
+    'weight',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    trackId,
+    artistName,
+    signalType,
+    weight,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'affinity_signals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AffinitySignal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    if (data.containsKey('artist_name')) {
+      context.handle(
+        _artistNameMeta,
+        artistName.isAcceptableOrUnknown(data['artist_name']!, _artistNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_artistNameMeta);
+    }
+    if (data.containsKey('signal_type')) {
+      context.handle(
+        _signalTypeMeta,
+        signalType.isAcceptableOrUnknown(data['signal_type']!, _signalTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_signalTypeMeta);
+    }
+    if (data.containsKey('weight')) {
+      context.handle(
+        _weightMeta,
+        weight.isAcceptableOrUnknown(data['weight']!, _weightMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weightMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AffinitySignal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AffinitySignal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      trackId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}track_id'],
+      )!,
+      artistName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist_name'],
+      )!,
+      signalType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}signal_type'],
+      )!,
+      weight: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weight'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AffinitySignalsTable createAlias(String alias) {
+    return $AffinitySignalsTable(attachedDatabase, alias);
+  }
+}
+
+class AffinitySignal extends DataClass implements Insertable<AffinitySignal> {
+  final int id;
+  final String trackId;
+  final String artistName;
+
+  /// One of: like (+10), add_to_playlist (+8), replay (+5),
+  /// complete_80 (+3), early_skip (-5), unlike (-8).
+  final String signalType;
+  final int weight;
+  final DateTime createdAt;
+  const AffinitySignal({
+    required this.id,
+    required this.trackId,
+    required this.artistName,
+    required this.signalType,
+    required this.weight,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['track_id'] = Variable<String>(trackId);
+    map['artist_name'] = Variable<String>(artistName);
+    map['signal_type'] = Variable<String>(signalType);
+    map['weight'] = Variable<int>(weight);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AffinitySignalsCompanion toCompanion(bool nullToAbsent) {
+    return AffinitySignalsCompanion(
+      id: Value(id),
+      trackId: Value(trackId),
+      artistName: Value(artistName),
+      signalType: Value(signalType),
+      weight: Value(weight),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AffinitySignal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AffinitySignal(
+      id: serializer.fromJson<int>(json['id']),
+      trackId: serializer.fromJson<String>(json['trackId']),
+      artistName: serializer.fromJson<String>(json['artistName']),
+      signalType: serializer.fromJson<String>(json['signalType']),
+      weight: serializer.fromJson<int>(json['weight']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'trackId': serializer.toJson<String>(trackId),
+      'artistName': serializer.toJson<String>(artistName),
+      'signalType': serializer.toJson<String>(signalType),
+      'weight': serializer.toJson<int>(weight),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AffinitySignal copyWith({
+    int? id,
+    String? trackId,
+    String? artistName,
+    String? signalType,
+    int? weight,
+    DateTime? createdAt,
+  }) => AffinitySignal(
+    id: id ?? this.id,
+    trackId: trackId ?? this.trackId,
+    artistName: artistName ?? this.artistName,
+    signalType: signalType ?? this.signalType,
+    weight: weight ?? this.weight,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AffinitySignal copyWithCompanion(AffinitySignalsCompanion data) {
+    return AffinitySignal(
+      id: data.id.present ? data.id.value : this.id,
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      artistName: data.artistName.present
+          ? data.artistName.value
+          : this.artistName,
+      signalType: data.signalType.present
+          ? data.signalType.value
+          : this.signalType,
+      weight: data.weight.present ? data.weight.value : this.weight,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AffinitySignal(')
+          ..write('id: $id, ')
+          ..write('trackId: $trackId, ')
+          ..write('artistName: $artistName, ')
+          ..write('signalType: $signalType, ')
+          ..write('weight: $weight, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, trackId, artistName, signalType, weight, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AffinitySignal &&
+          other.id == this.id &&
+          other.trackId == this.trackId &&
+          other.artistName == this.artistName &&
+          other.signalType == this.signalType &&
+          other.weight == this.weight &&
+          other.createdAt == this.createdAt);
+}
+
+class AffinitySignalsCompanion extends UpdateCompanion<AffinitySignal> {
+  final Value<int> id;
+  final Value<String> trackId;
+  final Value<String> artistName;
+  final Value<String> signalType;
+  final Value<int> weight;
+  final Value<DateTime> createdAt;
+  const AffinitySignalsCompanion({
+    this.id = const Value.absent(),
+    this.trackId = const Value.absent(),
+    this.artistName = const Value.absent(),
+    this.signalType = const Value.absent(),
+    this.weight = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  AffinitySignalsCompanion.insert({
+    this.id = const Value.absent(),
+    required String trackId,
+    required String artistName,
+    required String signalType,
+    required int weight,
+    this.createdAt = const Value.absent(),
+  }) : trackId = Value(trackId),
+       artistName = Value(artistName),
+       signalType = Value(signalType),
+       weight = Value(weight);
+  static Insertable<AffinitySignal> custom({
+    Expression<int>? id,
+    Expression<String>? trackId,
+    Expression<String>? artistName,
+    Expression<String>? signalType,
+    Expression<int>? weight,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (trackId != null) 'track_id': trackId,
+      if (artistName != null) 'artist_name': artistName,
+      if (signalType != null) 'signal_type': signalType,
+      if (weight != null) 'weight': weight,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  AffinitySignalsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? trackId,
+    Value<String>? artistName,
+    Value<String>? signalType,
+    Value<int>? weight,
+    Value<DateTime>? createdAt,
+  }) {
+    return AffinitySignalsCompanion(
+      id: id ?? this.id,
+      trackId: trackId ?? this.trackId,
+      artistName: artistName ?? this.artistName,
+      signalType: signalType ?? this.signalType,
+      weight: weight ?? this.weight,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (trackId.present) {
+      map['track_id'] = Variable<String>(trackId.value);
+    }
+    if (artistName.present) {
+      map['artist_name'] = Variable<String>(artistName.value);
+    }
+    if (signalType.present) {
+      map['signal_type'] = Variable<String>(signalType.value);
+    }
+    if (weight.present) {
+      map['weight'] = Variable<int>(weight.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AffinitySignalsCompanion(')
+          ..write('id: $id, ')
+          ..write('trackId: $trackId, ')
+          ..write('artistName: $artistName, ')
+          ..write('signalType: $signalType, ')
+          ..write('weight: $weight, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3160,6 +3563,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $FavoriteAlbumsTable favoriteAlbums = $FavoriteAlbumsTable(this);
+  late final $AffinitySignalsTable affinitySignals = $AffinitySignalsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3173,6 +3579,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     aiCache,
     favoriteArtists,
     favoriteAlbums,
+    affinitySignals,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5551,6 +5958,238 @@ typedef $$FavoriteAlbumsTableProcessedTableManager =
       FavoriteAlbum,
       PrefetchHooks Function()
     >;
+typedef $$AffinitySignalsTableCreateCompanionBuilder =
+    AffinitySignalsCompanion Function({
+      Value<int> id,
+      required String trackId,
+      required String artistName,
+      required String signalType,
+      required int weight,
+      Value<DateTime> createdAt,
+    });
+typedef $$AffinitySignalsTableUpdateCompanionBuilder =
+    AffinitySignalsCompanion Function({
+      Value<int> id,
+      Value<String> trackId,
+      Value<String> artistName,
+      Value<String> signalType,
+      Value<int> weight,
+      Value<DateTime> createdAt,
+    });
+
+class $$AffinitySignalsTableFilterComposer
+    extends Composer<_$AppDatabase, $AffinitySignalsTable> {
+  $$AffinitySignalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trackId => $composableBuilder(
+    column: $table.trackId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get signalType => $composableBuilder(
+    column: $table.signalType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weight => $composableBuilder(
+    column: $table.weight,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AffinitySignalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AffinitySignalsTable> {
+  $$AffinitySignalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get trackId => $composableBuilder(
+    column: $table.trackId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get signalType => $composableBuilder(
+    column: $table.signalType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weight => $composableBuilder(
+    column: $table.weight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AffinitySignalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AffinitySignalsTable> {
+  $$AffinitySignalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get trackId =>
+      $composableBuilder(column: $table.trackId, builder: (column) => column);
+
+  GeneratedColumn<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get signalType => $composableBuilder(
+    column: $table.signalType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get weight =>
+      $composableBuilder(column: $table.weight, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AffinitySignalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AffinitySignalsTable,
+          AffinitySignal,
+          $$AffinitySignalsTableFilterComposer,
+          $$AffinitySignalsTableOrderingComposer,
+          $$AffinitySignalsTableAnnotationComposer,
+          $$AffinitySignalsTableCreateCompanionBuilder,
+          $$AffinitySignalsTableUpdateCompanionBuilder,
+          (
+            AffinitySignal,
+            BaseReferences<
+              _$AppDatabase,
+              $AffinitySignalsTable,
+              AffinitySignal
+            >,
+          ),
+          AffinitySignal,
+          PrefetchHooks Function()
+        > {
+  $$AffinitySignalsTableTableManager(
+    _$AppDatabase db,
+    $AffinitySignalsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AffinitySignalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AffinitySignalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AffinitySignalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> trackId = const Value.absent(),
+                Value<String> artistName = const Value.absent(),
+                Value<String> signalType = const Value.absent(),
+                Value<int> weight = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AffinitySignalsCompanion(
+                id: id,
+                trackId: trackId,
+                artistName: artistName,
+                signalType: signalType,
+                weight: weight,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String trackId,
+                required String artistName,
+                required String signalType,
+                required int weight,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AffinitySignalsCompanion.insert(
+                id: id,
+                trackId: trackId,
+                artistName: artistName,
+                signalType: signalType,
+                weight: weight,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AffinitySignalsTable, AffinitySignal>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AffinitySignalsTable,
+                    AffinitySignal
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AffinitySignalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AffinitySignalsTable,
+      AffinitySignal,
+      $$AffinitySignalsTableFilterComposer,
+      $$AffinitySignalsTableOrderingComposer,
+      $$AffinitySignalsTableAnnotationComposer,
+      $$AffinitySignalsTableCreateCompanionBuilder,
+      $$AffinitySignalsTableUpdateCompanionBuilder,
+      (
+        AffinitySignal,
+        BaseReferences<_$AppDatabase, $AffinitySignalsTable, AffinitySignal>,
+      ),
+      AffinitySignal,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5571,4 +6210,6 @@ class $AppDatabaseManager {
       $$FavoriteArtistsTableTableManager(_db, _db.favoriteArtists);
   $$FavoriteAlbumsTableTableManager get favoriteAlbums =>
       $$FavoriteAlbumsTableTableManager(_db, _db.favoriteAlbums);
+  $$AffinitySignalsTableTableManager get affinitySignals =>
+      $$AffinitySignalsTableTableManager(_db, _db.affinitySignals);
 }

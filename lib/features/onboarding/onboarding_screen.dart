@@ -17,6 +17,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final PageController _controller = PageController();
   int _page = 0;
+  bool _enableAi = false;
 
   @override
   void dispose() {
@@ -25,8 +26,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
-    await ref.read(libraryRepositoryProvider).setOnboardingCompleted(true);
+    final repo = ref.read(libraryRepositoryProvider);
+    await repo.setAiRecommendationsEnabled(_enableAi);
+    await repo.setOnboardingCompleted(true);
     ref.invalidate(onboardingCompletedProvider);
+    ref.invalidate(aiHomeFeedProvider);
     if (mounted) {
       context.go('/home');
     }
@@ -53,6 +57,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         color: LumaColors.cyan,
         title: l10n.onboardingSlide3Title,
         subtitle: l10n.onboardingSlide3Subtitle,
+      ),
+      _SlideData(
+        icon: Icons.shield_outlined,
+        color: LumaColors.accent,
+        title: l10n.onboardingSlide4Title,
+        subtitle: l10n.onboardingSlide4Subtitle,
+        showAiChoice: true,
       ),
     ];
     final isLast = _page == slides.length - 1;
@@ -142,6 +153,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               color: LumaColors.textSecondary,
                             ),
                           ),
+                          if (slide.showAiChoice) ...[
+                            const SizedBox(height: 24),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 420),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: LumaColors.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: _enableAi
+                                        ? LumaColors.accent.withValues(alpha: 0.5)
+                                        : LumaColors.divider,
+                                  ),
+                                ),
+                                child: SwitchListTile(
+                                  value: _enableAi,
+                                  activeThumbColor: LumaColors.accent,
+                                  title: Text(
+                                    l10n.onboardingAiToggleTitle,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    l10n.onboardingAiToggleSubtitle,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: LumaColors.textSecondary,
+                                    ),
+                                  ),
+                                  onChanged: (v) =>
+                                      setState(() => _enableAi = v),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     );
@@ -200,11 +248,13 @@ class _SlideData {
   final Color color;
   final String title;
   final String subtitle;
+  final bool showAiChoice;
 
   const _SlideData({
     required this.icon,
     required this.color,
     required this.title,
     required this.subtitle,
+    this.showAiChoice = false,
   });
 }

@@ -40,6 +40,8 @@ class TrackModel {
     this.matchScore,
   });
 
+  static bool isLocalId(String id) => id.startsWith('local:');
+
   bool get isDownloaded =>
       downloadStatus == DownloadStatus.completed &&
       localFilePath != null &&

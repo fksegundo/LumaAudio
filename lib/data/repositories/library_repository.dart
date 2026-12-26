@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:drift/drift.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:uuid/uuid.dart';
@@ -6,11 +7,27 @@ import '../../core/database/app_database.dart';
 import '../models/album_artist.dart';
 import '../models/listening_stats.dart';
 import '../models/playlist.dart';
+import '../models/playlist_cover.dart';
 import '../models/track.dart';
+
+enum AffinitySignalType {
+  like(10),
+  addToPlaylist(8),
+  replay(5),
+  complete80(3),
+  earlySkip(-5),
+  unlike(-8);
+
+  final int defaultWeight;
+  const AffinitySignalType(this.defaultWeight);
+}
 
 class LibraryRepository {
   static const String wifiOnlyDownloadsKey = 'wifi_only_downloads';
   static const String onboardingCompletedKey = 'onboarding_completed';
+  static const String aiRecommendationsEnabledKey = 'ai_recommendations_enabled';
+  static const String openRouterApiKeySettingKey = 'openrouter_api_key';
+  static const String appLocaleOverrideKey = 'app_locale_override';
 
   final AppDatabase _db;
   final Uuid _uuid = const Uuid();
@@ -86,6 +103,79 @@ class LibraryRepository {
     await (_db.update(_db.tracks)..where((t) => t.id.equals(track.id))).write(
       TracksCompanion(isLiked: Value(nextValue)),
     );
+    await recordAffinitySignal(
+      trackId: track.id,
+      artistName: track.artist,
+      type: nextValue ? AffinitySignalType.like : AffinitySignalType.unlike,
+    );
+  }
+
+  Future<void> recordAffinitySignal({
+    required String trackId,
+    required String artistName,
+    required AffinitySignalType type,
+    int? weightOverride,
+  }) async {
+    await _db.into(_db.affinitySignals).insert(
+          AffinitySignalsCompanion.insert(
+            trackId: trackId,
+            artistName: artistName,
+            signalType: type.name,
+            weight: weightOverride ?? type.defaultWeight,
+          ),
+        );
+  }
+
+  Future<List<AffinitySignal>> getAffinitySignals({int limit = 500}) {
+    return (_db.select(_db.affinitySignals)
+          ..orderBy([(s) => OrderingTerm.desc(s.createdAt)])
+          ..limit(limit))
+        .get();
+  }
+
+  Future<List<TrackModel>> getAllTracksSnapshot({int limit = 500}) async {
+    final rows = await (_db.select(_db.tracks)
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+          ..limit(limit))
+        .get();
+    return rows.map(_mapTrack).toList();
+  }
+
+  Future<List<({PlayHistoryData entry, TrackModel track})>>
+      getPlayHistoryWithTracks({int? year, int limit = 2000}) async {
+    final query = _db.select(_db.playHistory).join([
+      innerJoin(_db.tracks, _db.tracks.id.equalsExp(_db.playHistory.trackId)),
+    ])
+      ..orderBy([OrderingTerm.desc(_db.playHistory.playedAt)])
+      ..limit(limit);
+
+    if (year != null) {
+      final start = DateTime(year, 1, 1);
+      final end = DateTime(year + 1, 1, 1);
+      query.where(
+        _db.playHistory.playedAt.isBiggerOrEqualValue(start) &
+            _db.playHistory.playedAt.isSmallerThanValue(end),
+      );
+    }
+
+    final rows = await query.get();
+    return rows.map((row) {
+      return (
+        entry: row.readTable(_db.playHistory),
+        track: _mapTrack(row.readTable(_db.tracks)),
+      );
+    }).toList();
+  }
+
+  Future<List<int>> getAvailableStatsYears() async {
+    final rows = await (_db.select(_db.playHistory)
+          ..orderBy([(h) => OrderingTerm.desc(h.playedAt)]))
+        .get();
+    final years = <int>{};
+    for (final row in rows) {
+      years.add(row.playedAt.toLocal().year);
+    }
+    return years.toList()..sort((a, b) => b.compareTo(a));
   }
 
   Future<void> updateDownloadState(
@@ -228,16 +318,48 @@ class LibraryRepository {
     String? coverUrl,
   }) async {
     final id = _uuid.v4();
+    final trimmedName = name.trim();
+    final effectiveCover = (coverUrl != null && coverUrl.trim().isNotEmpty)
+        ? coverUrl.trim()
+        : PlaylistCoverSpec.fromNameSeed(trimmedName).toStorageUri();
     await _db.into(_db.playlists).insert(
           PlaylistsCompanion.insert(
             id: id,
-            name: name.trim(),
+            name: trimmedName,
             description: Value(description),
-            coverUrl: Value(coverUrl),
+            coverUrl: Value(effectiveCover),
             sourceType: Value(PlaylistSourceType.local.name),
           ),
         );
     return (await getPlaylistById(id))!;
+  }
+
+  Future<void> updatePlaylistCover(String playlistId, String? coverUrl) async {
+    await (_db.update(_db.playlists)..where((p) => p.id.equals(playlistId)))
+        .write(PlaylistsCompanion(coverUrl: Value(coverUrl)));
+  }
+
+  /// Watches up to 4 distinct track artwork URLs per playlist for 2x2 mosaics.
+  Stream<Map<String, List<String>>> watchAllPlaylistMosaicCovers() {
+    final query = _db.select(_db.playlistTracks).join([
+      innerJoin(_db.tracks, _db.tracks.id.equalsExp(_db.playlistTracks.trackId)),
+    ])
+      ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
+
+    return query.watch().map((rows) {
+      final result = <String, List<String>>{};
+      for (final row in rows) {
+        final link = row.readTable(_db.playlistTracks);
+        final track = row.readTable(_db.tracks);
+        final thumb = track.thumbnailUrl?.trim();
+        if (thumb == null || thumb.isEmpty) continue;
+        final list = result.putIfAbsent(link.playlistId, () => <String>[]);
+        if (list.length < 4 && !list.contains(thumb)) {
+          list.add(thumb);
+        }
+      }
+      return result;
+    });
   }
 
   Future<PlaylistModel> upsertSpotifyPlaylist({
@@ -349,6 +471,11 @@ class LibraryRepository {
             matchScore: Value(matchScore),
           ),
         );
+    await recordAffinitySignal(
+      trackId: track.id,
+      artistName: track.artist,
+      type: AffinitySignalType.addToPlaylist,
+    );
   }
 
   Future<void> replaceTrackInPlaylist({
@@ -386,6 +513,104 @@ class LibraryRepository {
           ..where((pt) =>
               pt.playlistId.equals(playlistId) & pt.trackId.equals(trackId)))
         .go();
+  }
+
+  /// Atomically reconciles a playlist's tracks to match [orderedEntries] exactly
+  /// (handling additions, removals, and track reordering in a single transaction).
+  Future<void> reconcilePlaylistTracks(
+    String playlistId,
+    List<({TrackModel track, String? spotifyTrackKey, double? matchScore})>
+        orderedEntries,
+  ) async {
+    for (final entry in orderedEntries) {
+      await upsertTrack(entry.track);
+    }
+    await _db.transaction(() async {
+      await (_db.delete(_db.playlistTracks)
+            ..where((pt) => pt.playlistId.equals(playlistId)))
+          .go();
+
+      final seenIds = <String>{};
+      var pos = 0;
+      for (final entry in orderedEntries) {
+        if (!seenIds.add(entry.track.id)) continue;
+        await _db.into(_db.playlistTracks).insertOnConflictUpdate(
+              PlaylistTracksCompanion.insert(
+                playlistId: playlistId,
+                trackId: entry.track.id,
+                position: Value(pos++),
+                spotifyTrackKey: Value(entry.spotifyTrackKey),
+                matchScore: Value(entry.matchScore),
+              ),
+            );
+      }
+    });
+  }
+
+  Future<String?> getSetting(String key) async {
+    final row = await (_db.select(_db.appSettings)
+          ..where((s) => s.key.equals(key)))
+        .getSingleOrNull();
+    return row?.value;
+  }
+
+  Stream<String?> watchSetting(String key) {
+    return (_db.select(_db.appSettings)..where((s) => s.key.equals(key)))
+        .watchSingleOrNull()
+        .map((row) => row?.value);
+  }
+
+  Future<void> setSetting(String key, String value) async {
+    await _db.into(_db.appSettings).insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: key, value: value),
+        );
+  }
+
+  Future<void> deleteSetting(String key) async {
+    await (_db.delete(_db.appSettings)..where((s) => s.key.equals(key))).go();
+  }
+
+  Future<bool> getAiRecommendationsEnabled() async {
+    final value = await getSetting(aiRecommendationsEnabledKey);
+    return value == 'true';
+  }
+
+  Stream<bool> watchAiRecommendationsEnabled() {
+    return watchSetting(aiRecommendationsEnabledKey)
+        .map((value) => value == 'true');
+  }
+
+  Future<void> setAiRecommendationsEnabled(bool value) async {
+    await setSetting(aiRecommendationsEnabledKey, value ? 'true' : 'false');
+  }
+
+  static const _secrets = FlutterSecureStorage();
+
+  Future<String?> getOpenRouterApiKey() async {
+    final legacy = await getSetting(openRouterApiKeySettingKey);
+    final stored = await _secrets.read(key: openRouterApiKeySettingKey);
+    if (legacy == null) return stored;
+    // Remove the old value only after the secure store accepted the key.
+    await setOpenRouterApiKey(stored ?? legacy);
+    return stored ?? legacy;
+  }
+
+  Future<void> setOpenRouterApiKey(String? key) async {
+    final value = key?.trim() ?? '';
+    await _secrets.write(key: openRouterApiKeySettingKey, value: value.isEmpty ? null : value);
+    await deleteSetting(openRouterApiKeySettingKey);
+  }
+
+  Stream<String?> watchAppLocaleOverride() =>
+      watchSetting(appLocaleOverrideKey);
+
+  Future<void> setAppLocaleOverride(String? languageCode) async {
+    final code = languageCode?.trim().toLowerCase() ?? '';
+    if (code.isEmpty || code == 'system') {
+      await deleteSetting(appLocaleOverrideKey);
+    } else {
+      await setSetting(appLocaleOverrideKey, code);
+    }
   }
 
   Future<bool> getWifiOnlyDownloads() async {
@@ -440,6 +665,29 @@ class LibraryRepository {
   }
 
   Stream<MonthlyListeningStats> watchMonthlyStats(DateTime? month) {
+    if (month == null) {
+      return _watchStatsRange(start: null, end: null, periodLabel: null);
+    }
+    return _watchStatsRange(
+      start: DateTime(month.year, month.month, 1),
+      end: DateTime(month.year, month.month + 1, 1),
+      periodLabel: month,
+    );
+  }
+
+  Stream<MonthlyListeningStats> watchAnnualStats(int year) {
+    return _watchStatsRange(
+      start: DateTime(year, 1, 1),
+      end: DateTime(year + 1, 1, 1),
+      periodLabel: DateTime(year, 1, 1),
+    );
+  }
+
+  Stream<MonthlyListeningStats> _watchStatsRange({
+    required DateTime? start,
+    required DateTime? end,
+    required DateTime? periodLabel,
+  }) {
     final query = _db.select(_db.playHistory).join([
       innerJoin(
         _db.tracks,
@@ -447,14 +695,14 @@ class LibraryRepository {
       ),
     ]);
 
-    if (month != null) {
-      final start = DateTime(month.year, month.month, 1);
-      final end = DateTime(month.year, month.month + 1, 1);
+    if (start != null && end != null) {
       query.where(
         _db.playHistory.playedAt.isBiggerOrEqualValue(start) &
             _db.playHistory.playedAt.isSmallerThanValue(end),
       );
     }
+
+    final month = periodLabel;
 
     return query.watch().map((rows) {
       var totalMs = 0;

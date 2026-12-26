@@ -1,9 +1,11 @@
+import 'dart:io' show Platform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../data/models/ai_recommendations.dart';
 import '../../data/models/album_artist.dart';
 import '../../data/models/download_task.dart';
+import '../../data/models/equalizer_models.dart';
 import '../../data/models/listening_stats.dart';
 import '../../data/models/playlist.dart';
 import '../../data/models/track.dart';
@@ -16,8 +18,12 @@ import '../../data/sources/yt_stream_resolver.dart';
 import '../../data/sources/ytm_innertube_client.dart';
 import '../../services/ai/ai_recommendation_service.dart';
 import '../../services/audio/luma_audio_handler.dart';
+import '../../services/backup/library_backup_service.dart';
 import '../../services/download/download_manager.dart';
+import '../../services/import/local_audio_import_service.dart';
 import '../../services/import/spotify_import_service.dart';
+import '../../services/recommendation/local_recommendation_engine.dart';
+import '../../services/update/update_checker_service.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -97,12 +103,85 @@ final monthlyStatsProvider =
   return ref.watch(libraryRepositoryProvider).watchMonthlyStats(month);
 });
 
+final annualStatsProvider =
+    StreamProvider.family<MonthlyListeningStats, int>((ref, year) {
+  return ref.watch(libraryRepositoryProvider).watchAnnualStats(year);
+});
+
 final poTokenBridgeProvider = Provider<PoTokenBridge>((ref) {
   return PoTokenBridge();
 });
 
+final aiRecommendationsEnabledProvider = StreamProvider<bool>((ref) {
+  return ref.watch(libraryRepositoryProvider).watchAiRecommendationsEnabled();
+});
+
+final openRouterApiKeyProvider = FutureProvider<String?>((ref) {
+  return ref.watch(libraryRepositoryProvider).getOpenRouterApiKey();
+});
+
+/// True only when the user explicitly opted into AI recommendations AND
+/// has a non-empty OpenRouter API key configured.
+final aiConfiguredProvider = Provider<bool>((ref) {
+  final enabled = ref.watch(aiRecommendationsEnabledProvider).value ?? false;
+  if (!enabled) return false;
+  final savedKey = (ref.watch(openRouterApiKeyProvider).value ?? '').trim();
+  final effectiveKey =
+      savedKey.isNotEmpty ? savedKey : OpenRouterClient.defaultApiKey.trim();
+  return effectiveKey.isNotEmpty;
+});
+
+final appLocaleOverrideProvider = StreamProvider<String?>((ref) {
+  return ref.watch(libraryRepositoryProvider).watchAppLocaleOverride();
+});
+
+final libraryBackupServiceProvider = Provider<LibraryBackupService>((ref) {
+  return LibraryBackupService(ref.watch(libraryRepositoryProvider));
+});
+
+final localAudioImportServiceProvider = Provider<LocalAudioImportService>((ref) {
+  return LocalAudioImportService(ref.watch(libraryRepositoryProvider));
+});
+
+final updateCheckerServiceProvider = Provider<UpdateCheckerService>((ref) {
+  return UpdateCheckerService(
+    repository: ref.watch(libraryRepositoryProvider),
+    assetSuffix: Platform.isWindows
+        ? '-windows-x64-setup.exe'
+        : Platform.isLinux
+            ? '-linux-x64.AppImage'
+            : Platform.isMacOS
+                ? '-macos-universal.dmg'
+                : Platform.isAndroid
+                    ? '-universal.apk'
+                    : '-ios.ipa',
+  );
+});
+
+final localRecommendationEngineProvider =
+    Provider<LocalRecommendationEngine>((ref) {
+  return LocalRecommendationEngine(
+    repository: ref.watch(libraryRepositoryProvider),
+    musicSearch: ref.watch(ytmSearchClientProvider),
+  );
+});
+
+final localHomeRecommendationsProvider =
+    FutureProvider<LocalHomeRecommendations>((ref) {
+  return ref
+      .watch(localRecommendationEngineProvider)
+      .buildHomeRecommendations();
+});
+
+final appUpdateInfoProvider = FutureProvider<AppUpdateInfo?>((ref) {
+  return ref.watch(updateCheckerServiceProvider).checkForUpdate();
+});
+
 final openRouterClientProvider = Provider<OpenRouterClient>((ref) {
-  return OpenRouterClient();
+  final repo = ref.watch(libraryRepositoryProvider);
+  return OpenRouterClient(
+    apiKeyProvider: repo.getOpenRouterApiKey,
+  );
 });
 
 final aiRecommendationServiceProvider = Provider<AiRecommendationService>((ref) {
@@ -114,11 +193,23 @@ final aiRecommendationServiceProvider = Provider<AiRecommendationService>((ref) 
 });
 
 final aiHomeFeedProvider = FutureProvider<AiHomeFeed>((ref) {
+  final enabled = ref.watch(aiRecommendationsEnabledProvider).value ?? false;
+  if (!enabled) {
+    return AiHomeFeed(
+      headline: '',
+      mixes: const [],
+      discoverTracks: const [],
+      modelUsed: 'disabled',
+      generatedAt: DateTime.now(),
+    );
+  }
   return ref.watch(aiRecommendationServiceProvider).getPersonalizedHome();
 });
 
 final playlistAiSuggestionsProvider =
     FutureProvider.family<List<TrackModel>, String>((ref, playlistId) {
+  final enabled = ref.watch(aiRecommendationsEnabledProvider).value ?? false;
+  if (!enabled) return Future.value(const []);
   return ref
       .watch(aiRecommendationServiceProvider)
       .getPlaylistSuggestions(playlistId);
@@ -168,6 +259,11 @@ final audioHandlerProvider = Provider<LumaAudioHandler>((ref) {
 // Library streams
 final playlistsProvider = StreamProvider<List<PlaylistModel>>((ref) {
   return ref.watch(libraryRepositoryProvider).watchPlaylists();
+});
+
+final playlistMosaicCoversProvider =
+    StreamProvider<Map<String, List<String>>>((ref) {
+  return ref.watch(libraryRepositoryProvider).watchAllPlaylistMosaicCovers();
 });
 
 final playlistDetailProvider =
@@ -247,4 +343,24 @@ final playerErrorProvider = StreamProvider<String?>((ref) {
 
 final isLoadingAudioProvider = StreamProvider<bool>((ref) {
   return ref.watch(audioHandlerProvider).isLoadingStream;
+});
+
+final playbackSpeedProvider = StreamProvider<double>((ref) {
+  return ref.watch(audioHandlerProvider).speedStream;
+});
+
+final sleepTimerRemainingProvider = StreamProvider<Duration?>((ref) {
+  return ref.watch(audioHandlerProvider).sleepTimerRemainingStream;
+});
+
+final sleepAtEndOfTrackProvider = StreamProvider<bool>((ref) {
+  return ref.watch(audioHandlerProvider).sleepAtEndOfTrackStream;
+});
+
+final radioModeProvider = StreamProvider<bool>((ref) {
+  return ref.watch(audioHandlerProvider).radioModeStream;
+});
+
+final equalizerStateProvider = StreamProvider<EqualizerState>((ref) {
+  return ref.watch(audioHandlerProvider).equalizer.stateStream;
 });

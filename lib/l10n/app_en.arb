@@ -337,5 +337,165 @@
     }
   },
   "aiCreating": "Creating playlist...",
-  "aiGenerate": "Generate Playlist"
+  "aiGenerate": "Generate Playlist",
+
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
+  "commonClose": "Close",
+
+  "sleepTimerTitle": "Sleep Timer",
+  "sleepTimerShort": "Sleep",
+  "sleepTimerEndShort": "End",
+  "sleepTimerMinutes": "{minutes} minutes",
+  "@sleepTimerMinutes": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "sleepTimerEndOfTrack": "End of current track",
+  "sleepTimerCancel": "Turn off timer",
+
+  "queueSaveAsPlaylist": "Save queue as playlist",
+  "queueClear": "Clear upcoming queue",
+  "queuePlayNextAdded": "\"{title}\" will play next",
+  "@queuePlayNextAdded": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+
+  "importModeSync": "Sync",
+  "importModeCopy": "Copy",
+
+  "settingsTitle": "Settings",
+  "settingsSectionDownloads": "Downloads",
+  "settingsSectionLanguage": "Language",
+  "settingsLanguageLabel": "App language",
+  "settingsLanguageSystem": "System default",
+  "settingsSectionPrivacyAi": "Privacy & Optional AI",
+  "settingsAiOptInTitle": "Enable AI recommendations (OpenRouter)",
+  "settingsAiOptInSubtitle": "Disabled by default. When enabled, sends a summary of your taste profile to OpenRouter using your own API key.",
+  "settingsAiKeyTitle": "OpenRouter API Key",
+  "settingsAiKeyHint": "Stored locally on your device only. Leave empty to clear.",
+  "settingsAiKeyConfigured": "Custom key configured",
+  "settingsAiKeyNotSet": "Not configured",
+  "settingsSectionBackup": "Backup & Restore",
+  "settingsBackupExport": "Export library (.json)",
+  "settingsBackupExportSubtitle": "Save playlists, liked tracks, favorites, and history",
+  "settingsBackupImport": "Import backup (.json)",
+  "settingsBackupImportSubtitle": "Restore playlists and library from a backup file",
+  "settingsBackupExportSuccess": "Backup saved to: {path}",
+  "@settingsBackupExportSuccess": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "settingsBackupImportSuccess": "Restored {tracks} tracks and {playlists} playlists!",
+  "@settingsBackupImportSuccess": {
+    "placeholders": {
+      "tracks": { "type": "int" },
+      "playlists": { "type": "int" }
+    }
+  },
+  "settingsBackupError": "Backup error: {error}",
+  "@settingsBackupError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "settingsSectionAbout": "About & Updates",
+  "settingsCheckUpdates": "Check for updates",
+  "settingsUpdateCheckFailed": "Could not check for updates right now.",
+  "settingsUpdateAvailableTitle": "Update available ({version})",
+  "@settingsUpdateAvailableTitle": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "settingsUpdateCopyLink": "Copy download link",
+  "settingsUpdateLinkCopied": "Release download link copied!",
+  "settingsUpdateUpToDate": "You are on the latest version (v{version}).",
+  "@settingsUpdateUpToDate": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "radioShort": "Radio",
+  "statsWrappedChip": "Wrapped",
+  "statsWrappedTitle": "Wrapped {year}",
+  "@statsWrappedTitle": {
+    "placeholders": {
+      "year": { "type": "int" }
+    }
+  },
+  "eqTitle": "Equalizer & Audio Effects",
+  "eqSubtitle": "5-band EQ, loudness boost, and crossfade",
+  "eqShort": "EQ",
+  "eqReset": "Reset",
+  "eqLoudness": "Loudness boost",
+  "eqCrossfade": "Crossfade between tracks",
+  "eqOff": "Off",
+  "localAudioImportTooltip": "Import local audio files",
+  "localAudioImported": "Imported {count} local audio file(s)!",
+  "@localAudioImported": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "localAudioImportError": "Error importing local audio: {error}",
+  "@localAudioImportError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "onboardingSlide4Title": "100% Local & Private by Default",
+  "onboardingSlide4Subtitle": "Daily mixes, Infinite Radio, equalizer, and stats run completely on your device. Optional AI via OpenRouter is off by default and always under your control.",
+  "onboardingAiToggleTitle": "Enable optional OpenRouter AI",
+  "onboardingAiToggleSubtitle": "Uses your own API key (configurable anytime in Settings).",
+  "watchVideo": "Watch video for this track",
+  "audioOnly": "Audio only",
+  "videoUnavailable": "Video unavailable · Back to audio",
+  "lyricsSourceLanguage": "Original language",
+  "detectLanguage": "Detect automatically",
+  "translateLyrics": "Translate lyrics",
+  "translationLocal": "Translate on this device",
+  "translationInfo": "Translate lyrics into the app language on-device. Language packs may use mobile data. The lyrics stay on this device. Automatic translations can contain errors.",
+  "translationImport": "Open translated LRC",
+  "translationFailed": "No matching translation. Try a synced LRC file.",
+  "sameLanguage": "Already in the app language",
+  "hideTranslation": "Hide translation",
+  "localFiles": "Local files",
+  "downloadRemove": "Remove download",
+  "downloadSave": "Download for offline listening",
+  "playbackFailed": "Playback failed",
+  "homeSeeAll": "See all",
+  "coverEditorTitle": "Edit cover",
+  "coverSidebarPreview": "In the sidebar",
+  "coverModeImage": "Image",
+  "coverModeIcon": "Icon",
+  "coverModeMosaic": "Mosaic",
+  "coverPickIcon": "Choose an icon",
+  "coverBackgroundColor": "Background color",
+  "coverTexture": "Texture",
+  "coverTextureGrain": "Grain",
+  "coverTextureRadial": "Radial glow",
+  "coverTextureWaves": "Waves",
+  "coverTextureSmooth": "Smooth gradient",
+  "coverChooseImage": "Choose image from device",
+  "coverImageHint": "Copied safely into app storage so it works offline.",
+  "coverMosaicReady": "2×2 mosaic built from up to 4 album covers ({count} available).",
+  "@coverMosaicReady": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "coverMosaicEmpty": "Add songs to this playlist to automatically build a 4-cover mosaic.",
+  "coverRestoreDefault": "Restore default",
+  "coverSaveButton": "Save cover",
+  "playlistMenuTitle": "Playlist",
+  "playlistMenuImportTab": "Import",
+  "playlistSeedCoverHint": "A unique cover is generated automatically from the name — editable anytime.",
+  "importAnyUrlSubtitle": "Paste a public Spotify or YouTube / YouTube Music playlist link.",
+  "importAnyUrlHint": "Spotify or YouTube playlist link...",
+  "importAnyUrlError": "Paste a Spotify or YouTube playlist link."
 }

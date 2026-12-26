@@ -6,6 +6,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/utils/artwork_url.dart';
 import '../../data/models/track.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class TrackArtwork extends StatelessWidget {
   final String? url;
@@ -100,6 +101,13 @@ class TrackTile extends ConsumerWidget {
       contentPadding: const EdgeInsets.only(left: 16, right: 8),
       horizontalTitleGap: 12,
       onTap: onTap,
+      onLongPress: () {
+        final l10n = AppLocalizations.of(context);
+        ref.read(audioHandlerProvider).enqueueNext(track);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.queuePlayNextAdded(track.title))),
+        );
+      },
       leading: TrackArtwork(url: track.thumbnailUrl, size: 48, radius: 6),
       title: Text(
         track.title,
@@ -182,7 +190,7 @@ class TrackTile extends ConsumerWidget {
                 ],
               ),
             )
-          else
+          else if (!TrackModel.isLocalId(track.id))
             IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -199,8 +207,8 @@ class TrackTile extends ConsumerWidget {
                 size: 22,
               ),
               tooltip: persisted.isDownloaded
-                  ? 'Remover download'
-                  : 'Baixar offline',
+                  ? AppLocalizations.of(context).downloadRemove
+                  : AppLocalizations.of(context).downloadSave,
               onPressed: () {
                 final dm = ref.read(downloadManagerProvider);
                 if (persisted.isDownloaded) {

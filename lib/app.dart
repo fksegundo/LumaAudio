@@ -13,6 +13,7 @@ import 'features/library/library_screen.dart';
 import 'features/library/playlist_detail_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/search/search_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/stats/stats_screen.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -27,6 +28,10 @@ GoRouter _buildRouter(String initialLocation) {
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -133,12 +138,17 @@ class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
   @override
   Widget build(BuildContext context) {
     final onboardAsync = ref.watch(onboardingCompletedProvider);
+    final localeCode = ref.watch(appLocaleOverrideProvider).value;
+    final overrideLocale = (localeCode != null && localeCode.isNotEmpty)
+        ? Locale(localeCode)
+        : null;
 
     return onboardAsync.when(
       loading: () => MaterialApp(
         title: 'LumaAudio',
         debugShowCheckedModeBanner: false,
         theme: LumaTheme.dark(),
+        locale: overrideLocale,
         localizationsDelegates: _localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         localeResolutionCallback: _resolveLocale,
@@ -154,6 +164,7 @@ class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
           title: 'LumaAudio',
           debugShowCheckedModeBanner: false,
           theme: LumaTheme.dark(),
+          locale: overrideLocale,
           localizationsDelegates: _localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           localeResolutionCallback: _resolveLocale,
@@ -166,6 +177,7 @@ class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
           title: 'LumaAudio',
           debugShowCheckedModeBanner: false,
           theme: LumaTheme.dark(),
+          locale: overrideLocale,
           localizationsDelegates: _localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           localeResolutionCallback: _resolveLocale,

@@ -60,6 +60,16 @@ class AiRecommendationService {
   }
 
   Future<AiHomeFeed> getPersonalizedHome({bool forceRefresh = false}) async {
+    if (!await _repository.getAiRecommendationsEnabled()) {
+      return AiHomeFeed(
+        headline: '',
+        mixes: const [],
+        discoverTracks: const [],
+        modelUsed: 'disabled',
+        generatedAt: DateTime.now(),
+      );
+    }
+
     if (!forceRefresh) {
       final cached = await _repository.getAiCache(
         _homeCacheKey,
@@ -152,6 +162,12 @@ Regras:
   Future<PlaylistModel> createCustomAiPlaylist({
     required String prompt,
   }) async {
+    if (!await _repository.getAiRecommendationsEnabled()) {
+      throw StateError(
+        'AI recommendations are disabled. Enable opt-in AI in Settings first.',
+      );
+    }
+
     final taste = await _buildTasteProfile();
     const systemPrompt =
         'Você é um DJ e curador musical do LumaAudio. '
@@ -207,6 +223,10 @@ Regras: gere exatamente 10 músicas reais e conhecidas que combinem perfeitament
     String playlistId, {
     bool forceRefresh = false,
   }) async {
+    if (!await _repository.getAiRecommendationsEnabled()) {
+      return const [];
+    }
+
     final cacheKey = 'playlist_rec:$playlistId';
     final playlist = await _repository.getPlaylistById(playlistId);
     if (playlist == null) return const [];

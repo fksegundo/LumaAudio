@@ -55,8 +55,36 @@ void main() {
     await db.close();
   });
 
+  test('AI features do not call OpenRouter when opt-in consent is disabled',
+      () async {
+    final ai = _FakeOpenRouter({'headline': 'Should not be called'});
+    final service = AiRecommendationService(
+      openRouter: ai,
+      musicSearch: _FakeSearch(),
+      repository: repo,
+    );
+
+    final feed = await service.getPersonalizedHome();
+    expect(feed.mixes, isEmpty);
+    expect(feed.discoverTracks, isEmpty);
+    expect(feed.modelUsed, 'disabled');
+    expect(ai.calls, 0);
+
+    final playlist = await repo.createLocalPlaylist(name: 'Private Mix');
+    final suggestions = await service.getPlaylistSuggestions(playlist.id);
+    expect(suggestions, isEmpty);
+    expect(ai.calls, 0);
+
+    await expectLater(
+      service.createCustomAiPlaylist(prompt: 'Workout'),
+      throwsA(isA<StateError>()),
+    );
+    expect(ai.calls, 0);
+  });
+
   test('getPersonalizedHome generates and caches mixes and discover tracks',
       () async {
+    await repo.setAiRecommendationsEnabled(true);
     final ai = _FakeOpenRouter({
       'headline': 'Baseado no seu som',
       'mixes': [
@@ -95,6 +123,7 @@ void main() {
 
   test('createCustomAiPlaylist resolves tracks and persists playlist',
       () async {
+    await repo.setAiRecommendationsEnabled(true);
     final ai = _FakeOpenRouter({
       'name': 'Foco Total',
       'description': 'Sons suaves para programar',
@@ -115,6 +144,7 @@ void main() {
   });
 
   test('getPlaylistSuggestions excludes tracks already in playlist', () async {
+    await repo.setAiRecommendationsEnabled(true);
     final playlist = await repo.createLocalPlaylist(name: 'My Mix');
     await repo.addTrackToPlaylist(
       playlist.id,

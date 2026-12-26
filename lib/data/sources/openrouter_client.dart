@@ -22,12 +22,14 @@ class OpenRouterClient {
 
   final Dio _dio;
   final String apiKey;
+  final Future<String?> Function()? apiKeyProvider;
   final List<String> models;
   String? _lastUsedModel;
 
   OpenRouterClient({
     Dio? dio,
     this.apiKey = defaultApiKey,
+    this.apiKeyProvider,
     this.models = defaultFreeModels,
   }) : _dio = dio ??
             Dio(
@@ -45,6 +47,15 @@ class OpenRouterClient {
     required String userPrompt,
     double temperature = 0.7,
   }) async {
+    final dynamicKey = (await apiKeyProvider?.call())?.trim();
+    final resolvedKey =
+        (dynamicKey != null && dynamicKey.isNotEmpty) ? dynamicKey : apiKey.trim();
+    if (resolvedKey.isEmpty) {
+      throw StateError(
+        'OpenRouter API key not configured. Provide your own key in Settings.',
+      );
+    }
+
     Object? lastError;
 
     for (final model in models) {
@@ -61,7 +72,7 @@ class OpenRouterClient {
           },
           options: Options(
             headers: {
-              'Authorization': 'Bearer $apiKey',
+              'Authorization': 'Bearer $resolvedKey',
               'Content-Type': 'application/json',
               'HTTP-Referer': 'https://lumaaudio.app',
               'X-Title': 'LumaAudio',

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luma_audio/core/database/app_database.dart';
@@ -7,6 +8,7 @@ import 'package:luma_audio/data/models/track.dart';
 import 'package:luma_audio/data/repositories/library_repository.dart';
 import 'package:luma_audio/data/sources/yt_stream_resolver.dart';
 import 'package:luma_audio/services/download/download_manager.dart';
+import 'package:luma_audio/services/import/local_audio_import_service.dart';
 import 'package:path/path.dart' as p;
 
 class _FakeStreamResolver implements AudioStreamResolver {
@@ -48,6 +50,25 @@ void main() {
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
+  });
+
+  test('removing a download preserves imported files and paths', () async {
+    final file = File(p.join(tempDir.path, 'original.flac'));
+    await file.writeAsBytes([1, 2, 3]);
+    final result = await LocalAudioImportService(repo).importFilePaths([file.path]);
+    final track = result.tracks.single;
+    final manager = DownloadManager(
+      repository: repo,
+      streamResolver: _FakeStreamResolver(),
+      offlineDirProvider: () async => tempDir,
+      isOnWifi: () async => true,
+    );
+    addTearDown(manager.dispose);
+
+    await manager.removeDownload(track.id);
+
+    expect(await file.readAsBytes(), [1, 2, 3]);
+    expect((await repo.getTrack(track.id))?.localFilePath, file.path);
   });
 
   test('downloads atomically via .part -> .m4a and updates DB', () async {
@@ -155,7 +176,7 @@ void main() {
         totalBytes = 0,
         preferDirect = false,
       }) async {
-        await File(savePath).writeAsBytes([1, 2, 3, 4]);
+        await File(savePath).writeAsBytes(List.filled(100, 7));
       },
     );
 
@@ -181,5 +202,120 @@ void main() {
     expect(manager.isWaitingForWifi, isFalse);
 
     await manager.dispose();
+  });
+
+  test('rejects truncated .part file when actual size != expected totalBytes',
+      () async {
+    final manager = DownloadManager(
+      repository: repo,
+      streamResolver: _FakeStreamResolver(),
+      offlineDirProvider: () async => tempDir,
+      isOnWifi: () async => true,
+      downloader: ({
+        required url,
+        required savePath,
+        required onProgress,
+        required cancelToken,
+        headers = const {},
+        totalBytes = 0,
+        preferDirect = false,
+      }) async {
+        // Only writes 40 of 100 expected bytes.
+        await File(savePath).writeAsBytes(List.filled(40, 1));
+      },
+    );
+
+    const track = TrackModel(
+      id: 'truncated_track',
+      title: 'Truncated',
+      artist: 'Artist',
+    );
+    await manager.downloadTrack(track);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    final saved = await repo.getTrack('truncated_track');
+    expect(saved!.downloadStatus, DownloadStatus.failed);
+    expect(saved.localFilePath, isNull);
+    expect(
+      await File(p.join(tempDir.path, 'truncated_track.m4a')).exists(),
+      isFalse,
+    );
+
+    await manager.dispose();
+  });
+
+  test('preserves .part on DioException and resumes on retry', () async {
+    var attempts = 0;
+    final manager = DownloadManager(
+      repository: repo,
+      streamResolver: _FakeStreamResolver(),
+      offlineDirProvider: () async => tempDir,
+      isOnWifi: () async => true,
+      downloader: ({
+        required url,
+        required savePath,
+        required onProgress,
+        required cancelToken,
+        headers = const {},
+        totalBytes = 0,
+        preferDirect = false,
+      }) async {
+        attempts++;
+        final file = File(savePath);
+        if (attempts == 1) {
+          await file.writeAsBytes(List.filled(50, 9));
+          throw DioException.connectionTimeout(
+            timeout: const Duration(seconds: 5),
+            requestOptions: RequestOptions(path: url.toString()),
+          );
+        }
+        // Second attempt must see the preserved 50-byte .part file and append the rest.
+        expect(await file.exists(), isTrue);
+        expect(await file.length(), 50);
+        await file.writeAsBytes(List.filled(50, 8), mode: FileMode.append);
+      },
+    );
+
+    const track = TrackModel(
+      id: 'resume_track',
+      title: 'Resumable',
+      artist: 'Artist',
+    );
+    await manager.downloadTrack(track);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    var saved = await repo.getTrack('resume_track');
+    expect(saved!.downloadStatus, DownloadStatus.failed);
+    expect(
+      await File(p.join(tempDir.path, 'resume_track.part')).length(),
+      50,
+    );
+
+    // Retry should resume from the 50-byte .part file and finish cleanly.
+    await manager.downloadTrack(track);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    saved = await repo.getTrack('resume_track');
+    expect(saved!.downloadStatus, DownloadStatus.completed);
+    expect(await File(saved.localFilePath!).length(), 100);
+
+    await manager.dispose();
+  });
+
+  test('parseContentRange extracts start, end, and total accurately', () {
+    final full = DownloadManager.parseContentRange('bytes 0-524287/3145728');
+    expect(full, isNotNull);
+    expect(full!.start, 0);
+    expect(full.end, 524287);
+    expect(full.total, 3145728);
+
+    final unknownTotal = DownloadManager.parseContentRange('bytes 512-1023/*');
+    expect(unknownTotal, isNotNull);
+    expect(unknownTotal!.start, 512);
+    expect(unknownTotal.end, 1023);
+    expect(unknownTotal.total, isNull);
+
+    expect(DownloadManager.parseContentRange('invalid'), isNull);
+    expect(DownloadManager.parseContentRange('bytes 100-50/200'), isNull);
   });
 }
