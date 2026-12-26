@@ -150,4 +150,29 @@ void main() {
     );
     expect(picked, '7pOr3dBFAeY');
   });
+
+  test('pairs mobile HLS streams into a master playlist capped at 1080p first', () {
+    final hls2160 = _Video(StreamContainer.m3u8, 2160, 'avc1', kbps: 8000);
+    final hls1080 = _Video(StreamContainer.m3u8, 1080, 'avc1', kbps: 4000);
+    final mp4VideoOnly = _Video(StreamContainer.mp4, 1080, 'avc1', kbps: 4100);
+    final hlsAudio = _Audio(StreamContainer.m3u8, kbps: 126);
+
+    final built = VideoStreamResolver.buildCandidates(
+      videoStreams: [hls2160, hls1080, mp4VideoOnly],
+      audioStreams: [hlsAudio],
+      allowWebm: false,
+      allowExternalAudio: false,
+      allowHlsExternalAudio: true,
+    );
+    final ranked = VideoStreamResolver.rankCandidates(
+      built,
+      maxPreferredHeight: 1080,
+    );
+    expect(ranked.map((c) => c.height), [1080, 2160]);
+    expect(ranked.first.audioUrl, hlsAudio.url);
+    final master = VideoStreamResolver.buildHlsMasterPlaylist(ranked.first);
+    expect(master, contains('#EXT-X-MEDIA:TYPE=AUDIO'));
+    expect(master, contains(hlsAudio.url.toString()));
+    expect(master, contains(hls1080.url.toString()));
+  });
 }

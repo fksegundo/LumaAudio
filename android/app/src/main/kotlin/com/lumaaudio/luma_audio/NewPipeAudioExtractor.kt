@@ -151,7 +151,7 @@ object NewPipeAudioExtractor {
                     "totalBytes" to approxBytes,
                     "userAgent" to OkHttpNewPipeDownloader.USER_AGENT,
                     "cookie" to "",
-                    "hasPoToken" to true
+                    "hasPoToken" to false
                 )
                 mainHandler.post { result.success(payload) }
             } catch (t: Throwable) {

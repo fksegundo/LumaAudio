@@ -36,6 +36,7 @@ class TrackVideo extends StatefulWidget {
 
 class _TrackVideoState extends State<TrackVideo> {
   VideoPlayerController? _controller;
+  HttpServer? _hlsServer;
   VideoStreamResolver? _resolver;
   mk.Player? _desktopPlayer;
   mkv.VideoController? _desktopController;
@@ -62,6 +63,8 @@ class _TrackVideoState extends State<TrackVideo> {
             artist: widget.artist,
             allowWebm: _desktop,
             allowExternalAudio: _desktop,
+            allowHlsExternalAudio: !_desktop,
+            maxPreferredHeight: _desktop ? null : 1080,
           );
       await for (final candidate in candidates) {
         if (!mounted) return;
@@ -69,7 +72,7 @@ class _TrackVideoState extends State<TrackVideo> {
           if (_desktop) {
             await _openDesktop(candidate);
           } else {
-            await _openNative(candidate.videoUrl);
+            await _openNative(candidate);
           }
           if (!mounted) return;
           final playback = _desktop
@@ -188,13 +191,35 @@ class _TrackVideoState extends State<TrackVideo> {
     }
   }
 
-  Future<void> _openNative(Uri uri) async {
+  Future<void> _openNative(VideoStreamCandidate candidate) async {
+    var playUrl = candidate.videoUrl;
+    VideoFormat? formatHint;
+    if (candidate.audioUrl != null && candidate.container == 'm3u8') {
+      final manifest = VideoStreamResolver.buildHlsMasterPlaylist(candidate);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      _hlsServer = server;
+      unawaited(
+        server.forEach((request) {
+          request.response.headers.contentType = ContentType(
+            'application',
+            'vnd.apple.mpegurl',
+          );
+          request.response.write(manifest);
+          unawaited(request.response.close());
+        }),
+      );
+      playUrl = Uri.parse('http://127.0.0.1:${server.port}/master.m3u8');
+      formatHint = VideoFormat.hls;
+    } else if (candidate.container == 'm3u8') {
+      formatHint = VideoFormat.hls;
+    }
     final controller = VideoPlayerController.networkUrl(
-      uri,
+      playUrl,
+      formatHint: formatHint,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
     _controller = controller;
-    await controller.initialize().timeout(const Duration(seconds: 12));
+    await controller.initialize().timeout(const Duration(seconds: 15));
     if (!mounted) return;
     await controller.setVolume(0);
     controller.addListener(_checkError);
@@ -221,8 +246,10 @@ class _TrackVideoState extends State<TrackVideo> {
     final playback = _playback;
     _playback = null;
     final controller = _controller;
+    final hlsServer = _hlsServer;
     final player = _desktopPlayer;
     _controller = null;
+    _hlsServer = null;
     _desktopPlayer = null;
     _desktopController = null;
     if (rebuild && mounted && !_ready) setState(() {});
@@ -232,6 +259,7 @@ class _TrackVideoState extends State<TrackVideo> {
     }
     controller?.removeListener(_checkError);
     await controller?.dispose();
+    await hlsServer?.close(force: true);
     await player?.dispose();
   }
 

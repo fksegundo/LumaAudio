@@ -60,6 +60,8 @@ class VideoStreamResolver {
     String? artist,
     required bool allowWebm,
     required bool allowExternalAudio,
+    bool allowHlsExternalAudio = false,
+    int? maxPreferredHeight,
   }) async* {
     final seen = <VideoStreamCandidate>{};
     final targetIds = <String>[];
@@ -101,6 +103,8 @@ class VideoStreamResolver {
         targetId,
         allowWebm: allowWebm,
         allowExternalAudio: allowExternalAudio,
+        allowHlsExternalAudio: allowHlsExternalAudio,
+        maxPreferredHeight: maxPreferredHeight,
       )) {
         if (_disposed) return;
         if (seen.add(candidate)) {
@@ -123,6 +127,8 @@ class VideoStreamResolver {
           fallbackId,
           allowWebm: allowWebm,
           allowExternalAudio: allowExternalAudio,
+          allowHlsExternalAudio: allowHlsExternalAudio,
+          maxPreferredHeight: maxPreferredHeight,
         )) {
           if (_disposed) return;
           if (seen.add(candidate)) yield candidate;
@@ -135,6 +141,8 @@ class VideoStreamResolver {
     String id, {
     required bool allowWebm,
     required bool allowExternalAudio,
+    required bool allowHlsExternalAudio,
+    int? maxPreferredHeight,
   }) async* {
     final clients = [
       preferredYoutubeManifestClient,
@@ -163,10 +171,14 @@ class VideoStreamResolver {
           audioStreams: manifest.audio,
           allowWebm: allowWebm,
           allowExternalAudio: allowExternalAudio,
+          allowHlsExternalAudio: allowHlsExternalAudio,
         ),
       );
     }
-    final ranked = rankCandidates(allCandidates);
+    final ranked = rankCandidates(
+      allCandidates,
+      maxPreferredHeight: maxPreferredHeight,
+    );
     for (final candidate in selectCandidates(ranked)) {
       if (_disposed) return;
       yield candidate;
@@ -343,11 +355,15 @@ class VideoStreamResolver {
   /// Muxed streams carry their own audio; when [allowExternalAudio] is true,
   /// high-resolution video-only streams are paired with the best audio stream
   /// from the same manifest so the video decoder plays both on one clock.
+  /// When [allowHlsExternalAudio] is true, HLS video playlists (`m3u8`) are
+  /// paired with the best HLS audio playlist so ExoPlayer / AVPlayer can play
+  /// them together via a master HLS playlist on a single clock.
   static List<VideoStreamCandidate> buildCandidates({
     required Iterable<VideoStreamInfo> videoStreams,
     required Iterable<AudioStreamInfo> audioStreams,
     required bool allowWebm,
     required bool allowExternalAudio,
+    bool allowHlsExternalAudio = false,
   }) {
     final bestDirectAudio = _bestAudio(
       audioStreams.where((s) {
@@ -393,9 +409,36 @@ class VideoStreamResolver {
             videoCodec: stream.videoCodec,
           ),
         );
+      } else if (allowHlsExternalAudio &&
+          container == 'm3u8' &&
+          bestHlsAudio != null) {
+        out.add(
+          VideoStreamCandidate(
+            videoUrl: stream.url,
+            audioUrl: bestHlsAudio.url,
+            height: stream.videoResolution.height,
+            bitrate: stream.bitrate.bitsPerSecond,
+            container: container,
+            videoCodec: stream.videoCodec,
+          ),
+        );
       }
     }
     return out;
+  }
+
+  /// Generates a standard HLS master playlist combining a video playlist and
+  /// an audio playlist so ExoPlayer/AVPlayer decode both on a single clock.
+  static String buildHlsMasterPlaylist(VideoStreamCandidate candidate) {
+    final bandwidth = candidate.bitrate > 0 ? candidate.bitrate : 2000000;
+    final resAttr = candidate.height > 0
+        ? ',RESOLUTION=${(candidate.height * 16) ~/ 9}x${candidate.height}'
+        : '';
+    return '#EXTM3U\n'
+        '#EXT-X-VERSION:3\n'
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Default",DEFAULT=YES,AUTOSELECT=YES,URI="${candidate.audioUrl}"\n'
+        '#EXT-X-STREAM-INF:BANDWIDTH=$bandwidth$resAttr,AUDIO="audio"\n'
+        '${candidate.videoUrl}\n';
   }
 
   static AudioStreamInfo? _bestAudio(Iterable<AudioStreamInfo> streams) {
@@ -408,13 +451,21 @@ class VideoStreamResolver {
     return best;
   }
 
-  /// Prefer the highest available resolution; at the same resolution prefer
-  /// direct (non-HLS) containers, muxed streams, and higher bitrate.
+  /// Prefer the highest available resolution; when [maxPreferredHeight] is set
+  /// (e.g. 1080 on mobile), prefer the highest resolution within that cap first.
+  /// At the same resolution prefer direct (non-HLS) containers, muxed streams,
+  /// and higher bitrate.
   static List<VideoStreamCandidate> rankCandidates(
-    Iterable<VideoStreamCandidate> candidates,
-  ) {
+    Iterable<VideoStreamCandidate> candidates, {
+    int? maxPreferredHeight,
+  }) {
     final list = candidates.toList();
     list.sort((a, b) {
+      if (maxPreferredHeight != null) {
+        final aInCap = a.height <= maxPreferredHeight ? 1 : 0;
+        final bInCap = b.height <= maxPreferredHeight ? 1 : 0;
+        if (aInCap != bInCap) return bInCap.compareTo(aInCap);
+      }
       final height = b.height.compareTo(a.height);
       if (height != 0) return height;
       final aDirect = a.container != 'm3u8' ? 1 : 0;
