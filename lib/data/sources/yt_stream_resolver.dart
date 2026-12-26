@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -43,6 +44,24 @@ class YtStreamResolver implements AudioStreamResolver {
   static const String _androidClientVersion = '20.10.38';
   static const String _androidUserAgent =
       'com.google.android.youtube/$_androidClientVersion (Linux; U; Android 11) gzip';
+  static const int _coldStartGateBytes = 1024 * 1024;
+
+  static const YoutubeApiClient _visionosClient = YoutubeApiClient({
+    'context': {
+      'client': {
+        'clientName': 'VISIONOS',
+        'clientVersion': '1.02',
+        'deviceMake': 'Apple',
+        'deviceModel': 'RealityDevice17,1',
+        'userAgent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+        'osName': 'visionOS',
+        'osVersion': '26.5.23O471',
+        'hl': 'en',
+        'timeZone': 'UTC',
+        'utcOffsetMinutes': 0,
+      },
+    },
+  }, _playerUrl);
 
   final Dio _dio;
   final YoutubeExplode _yt;
@@ -99,19 +118,43 @@ class YtStreamResolver implements AudioStreamResolver {
           headers: webStream.toHeaders(),
           hasPoToken: webStream.hasPoToken,
         );
-        _cache[videoId] = resolved;
-        return resolved;
+        final validated = await _validateStream(resolved);
+        if (validated != null) {
+          _cache[videoId] = validated;
+          return validated;
+        }
       }
     } catch (e) {
       lastError = e;
     }
 
-    // Strategy 2: Direct InnerTube ANDROID player endpoint (fast fallback).
+    // Strategy 2: VISIONOS through youtube_explode. Unlike the mobile clients,
+    // these URLs currently keep serving ranges past YouTube's ±1 MB cold-start
+    // allowance without requiring a proof-of-origin token.
     try {
-      final direct = await _resolveViaInnerTubeAndroid(videoId);
+      final visionos = await _validateStream(
+        await _resolveViaYoutubeExplode(videoId, [_visionosClient]),
+      );
+      if (visionos != null) {
+        // ignore: avoid_print
+        print(
+          '[LumaStream] Resolved $videoId via VISIONOS: total=${visionos.totalBytes}',
+        );
+        _cache[videoId] = visionos;
+        return visionos;
+      }
+    } catch (e) {
+      lastError = e;
+    }
+
+    // Strategy 3: Direct InnerTube ANDROID player endpoint (fast fallback).
+    try {
+      final direct = await _validateStream(
+        await _resolveViaInnerTubeAndroid(videoId),
+      );
       if (direct != null) {
         // ignore: avoid_print
-        print('[LumaPoToken] Fallback InnerTube ANDROID for $videoId: total=${direct.totalBytes}');
+        print('[LumaStream] Fallback InnerTube ANDROID for $videoId: total=${direct.totalBytes}');
         _cache[videoId] = direct;
         return direct;
       }
@@ -119,7 +162,7 @@ class YtStreamResolver implements AudioStreamResolver {
       lastError = e;
     }
 
-    // Strategy 3: youtube_explode_dart client rotation.
+    // Strategy 4: youtube_explode_dart client rotation.
     final clientsToTry = <List<YoutubeApiClient>>[
       [YoutubeApiClient.ios],
       [YoutubeApiClient.androidVr],
@@ -128,40 +171,10 @@ class YtStreamResolver implements AudioStreamResolver {
 
     for (final clients in clientsToTry) {
       try {
-        final manifest = await _yt.videos.streamsClient.getManifest(
-          videoId,
-          ytClients: clients,
+        final resolved = await _validateStream(
+          await _resolveViaYoutubeExplode(videoId, clients),
         );
-        final audioStreams = manifest.audioOnly.toList();
-        if (audioStreams.isEmpty) continue;
-
-        final mp4Streams = audioStreams
-            .where((s) =>
-                s.codec.mimeType.toLowerCase().contains('audio/mp4') ||
-                s.container.name.toLowerCase() == 'mp4')
-            .toList()
-          ..sort(
-            (a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond),
-          );
-
-        final selected = Platform.isIOS && mp4Streams.isNotEmpty
-            ? mp4Streams.first
-            : manifest.audioOnly.withHighestBitrate();
-
-        final ext = _extensionForMime(
-          selected.codec.mimeType,
-          containerName: selected.container.name,
-        );
-
-        final resolved = ResolvedAudioStream(
-          url: selected.url,
-          mimeType: selected.codec.mimeType,
-          fileExtension: ext,
-          bitrate: selected.bitrate.bitsPerSecond,
-          totalBytes: selected.size.totalBytes,
-          expiresAt: DateTime.now().add(_cacheTtl),
-        );
-
+        if (resolved == null) continue;
         _cache[videoId] = resolved;
         return resolved;
       } catch (e) {
@@ -172,6 +185,84 @@ class YtStreamResolver implements AudioStreamResolver {
     throw StateError(
       'Não foi possível resolver o áudio para $videoId: ${lastError ?? 'sem streams disponíveis'}',
     );
+  }
+
+  Future<ResolvedAudioStream?> _resolveViaYoutubeExplode(
+    String videoId,
+    List<YoutubeApiClient> clients,
+  ) async {
+    final manifest = await _yt.videos.streamsClient.getManifest(
+      videoId,
+      ytClients: clients,
+    );
+    final audioStreams = manifest.audioOnly.toList();
+    if (audioStreams.isEmpty) return null;
+
+    audioStreams.sort(
+      (a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond),
+    );
+    final mp4Streams = audioStreams
+        .where(
+          (s) =>
+              s.codec.mimeType.toLowerCase().contains('audio/mp4') ||
+              s.container.name.toLowerCase() == 'mp4',
+        )
+        .toList();
+
+    final selected = Platform.isIOS && mp4Streams.isNotEmpty
+        ? mp4Streams.first
+        : audioStreams.first;
+
+    final ext = _extensionForMime(
+      selected.codec.mimeType,
+      containerName: selected.container.name,
+    );
+
+    return ResolvedAudioStream(
+      url: selected.url,
+      mimeType: selected.codec.mimeType,
+      fileExtension: ext,
+      bitrate: selected.bitrate.bitsPerSecond,
+      totalBytes: selected.size.totalBytes,
+      expiresAt: DateTime.now().add(_cacheTtl),
+    );
+  }
+
+  Future<ResolvedAudioStream?> _validateStream(
+    ResolvedAudioStream? stream,
+  ) async {
+    if (stream == null) return null;
+    if (await _passesColdStartProbe(stream)) return stream;
+    throw StateError('stream limitado pelo bloqueio de cold-start do YouTube');
+  }
+
+  Future<bool> _passesColdStartProbe(ResolvedAudioStream stream) async {
+    if (stream.hasPoToken) return true;
+    if (stream.totalBytes > 0 && stream.totalBytes <= _coldStartGateBytes) {
+      return true;
+    }
+
+    final start = stream.totalBytes > 0
+        ? min(_coldStartGateBytes, stream.totalBytes - 1)
+        : _coldStartGateBytes;
+    final end = stream.totalBytes > 0
+        ? min(start + 1023, stream.totalBytes - 1)
+        : start + 1023;
+    try {
+      final response = await _dio.get<List<int>>(
+        stream.url.toString(),
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {...stream.headers, 'Range': 'bytes=$start-$end'},
+        ),
+      );
+      if (response.statusCode == 416) return true;
+      return response.statusCode == 206 &&
+          response.data != null &&
+          response.data!.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<ResolvedAudioStream?> _resolveViaInnerTubeAndroid(String videoId) async {

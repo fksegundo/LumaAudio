@@ -91,22 +91,30 @@ class RangedAudioSource extends StreamAudioSource {
       }
 
       if (response == null) {
-        if (lastError != null && cursor == start) {
-          throw lastError;
-        }
-        break;
+        throw lastError ??
+            StateError(
+              'Resposta vazia do CDN de áudio em bytes=$cursor-$chunkEndInclusive',
+            );
       }
 
       final bytes = response.data!;
+      if (response.statusCode == 200) {
+        if (bytes.length <= cursor) {
+          throw StateError('Resposta sem suporte a Range em bytes=$cursor');
+        }
+        final end = min(endExclusive, bytes.length);
+        if (end > cursor) {
+          yield bytes.sublist(cursor, end);
+          cursor = end;
+        }
+        break;
+      }
+      if (response.statusCode != 206) {
+        throw StateError('CDN de áudio respondeu HTTP ${response.statusCode}');
+      }
+
       yield bytes;
       cursor += bytes.length;
-
-      if (!hasKnownLength && response.statusCode != 206) {
-        break;
-      }
-      if (hasKnownLength && response.statusCode == 200) {
-        break;
-      }
     }
   }
 }
