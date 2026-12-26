@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../data/models/listening_stats.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/artist_navigation.dart';
 import '../shared/track_tile.dart';
 
@@ -30,6 +31,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
     final currentMonth = DateTime(now.year, now.month);
     final canGoNext = !_allTime &&
@@ -42,7 +44,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Estatísticas'),
+        title: Text(l10n.statsTitle),
       ),
       body: Column(
         children: [
@@ -77,7 +79,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         Flexible(
                           child: Text(
                             _allTime
-                                ? 'Todo o período'
+                                ? l10n.statsAllTime
                                 : formatMonthYearPt(_selectedMonth),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -105,7 +107,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
-                  label: const Text('Tudo'),
+                  label: Text(l10n.statsAllChip),
                   selected: _allTime,
                   onSelected: (selected) => setState(() => _allTime = selected),
                 ),
@@ -121,7 +123,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Erro ao carregar estatísticas: $e',
+                    l10n.statsLoadError(e.toString()),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: LumaColors.textSecondary),
                   ),
@@ -152,8 +154,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           const SizedBox(height: 14),
                           Text(
                             _allTime
-                                ? 'Nenhuma música ouvida ainda'
-                                : 'Sem reproduções em ${formatMonthYearPt(_selectedMonth)}',
+                                ? l10n.statsEmptyAll
+                                : l10n.statsEmptyMonth(
+                                    formatMonthYearPt(_selectedMonth),
+                                  ),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 17,
@@ -161,10 +165,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'Ouça suas músicas favoritas para acompanhar seu tempo ouvido, top artistas e faixas mais tocadas.',
+                          Text(
+                            l10n.statsEmptySubtitle,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: LumaColors.textSecondary,
                               fontSize: 13,
                             ),
@@ -192,6 +196,7 @@ class _StatsContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final maxArtistPlays = stats.topArtists.isNotEmpty
         ? stats.topArtists.first.playCount
         : 1;
@@ -234,8 +239,8 @@ class _StatsContent extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Text(
                     stats.month == null
-                        ? 'TEMPO TOTAL OUVIDO'
-                        : 'TEMPO OUVIDO NO MÊS',
+                        ? l10n.statsTotalTime
+                        : l10n.statsMonthTime,
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -257,7 +262,7 @@ class _StatsContent extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '${stats.totalPlays} reproduções registradas',
+                l10n.statsRecordedPlays(stats.totalPlays),
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 13.5,
@@ -274,7 +279,7 @@ class _StatsContent extends ConsumerWidget {
               child: _MiniKpiCard(
                 icon: Icons.play_circle_outline_rounded,
                 value: '${stats.totalPlays}',
-                label: 'Reproduções',
+                label: l10n.statsKpiPlays,
               ),
             ),
             const SizedBox(width: 10),
@@ -282,7 +287,7 @@ class _StatsContent extends ConsumerWidget {
               child: _MiniKpiCard(
                 icon: Icons.person_outline_rounded,
                 value: '${stats.uniqueArtists}',
-                label: 'Artistas',
+                label: l10n.statsKpiArtists,
               ),
             ),
             const SizedBox(width: 10),
@@ -290,7 +295,7 @@ class _StatsContent extends ConsumerWidget {
               child: _MiniKpiCard(
                 icon: Icons.music_note_rounded,
                 value: '${stats.uniqueTracks}',
-                label: 'Músicas',
+                label: l10n.statsKpiTracks,
               ),
             ),
           ],
@@ -298,9 +303,9 @@ class _StatsContent extends ConsumerWidget {
         // Top Artists
         if (stats.topArtists.isNotEmpty) ...[
           const SizedBox(height: 24),
-          const Text(
-            'Artistas mais ouvidos',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          Text(
+            l10n.statsTopArtists,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
           Container(
@@ -401,9 +406,9 @@ class _StatsContent extends ConsumerWidget {
         // Top Tracks
         if (stats.topTracks.isNotEmpty) ...[
           const SizedBox(height: 24),
-          const Text(
-            'Músicas mais ouvidas',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          Text(
+            l10n.statsTopTracks,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
           Container(
@@ -495,9 +500,9 @@ class _StatsContent extends ConsumerWidget {
         ],
         // Time of day breakdown
         const SizedBox(height: 24),
-        const Text(
-          'Quando você mais ouve',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        Text(
+          l10n.statsWhenYouListen,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Container(

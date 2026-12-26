@@ -8,6 +8,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../data/models/album_artist.dart';
 import '../../data/models/track.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/artist_navigation.dart';
 import '../shared/track_tile.dart';
 
@@ -92,8 +93,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         setState(() {
-          _error = 'Erro ao buscar: $e';
+          _error = l10n.searchError(e.toString());
           _loading = false;
         });
       }
@@ -110,6 +112,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _showTrackOptions(TrackModel track) {
+    final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       builder: (context) => SafeArea(
@@ -124,18 +127,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.queue_music_rounded),
-              title: const Text('Adicionar à fila'),
+              title: Text(l10n.searchAddToQueue),
               onTap: () {
                 ref.read(audioHandlerProvider).enqueueTrack(track);
                 Navigator.pop(context);
                 ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(content: Text('"${track.title}" adicionada à fila')),
+                  SnackBar(content: Text(l10n.searchAddedToQueue(track.title))),
                 );
               },
             ),
             ListTile(
               leading: const Icon(Icons.favorite_border_rounded),
-              title: const Text('Curtir / Descurtir'),
+              title: Text(l10n.searchToggleLike),
               onTap: () {
                 ref.read(libraryRepositoryProvider).toggleLike(track);
                 Navigator.pop(context);
@@ -143,7 +146,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.playlist_add_rounded),
-              title: const Text('Adicionar a uma playlist'),
+              title: Text(l10n.searchAddToPlaylist),
               onTap: () {
                 Navigator.pop(context);
                 _showAddToPlaylistDialog(track);
@@ -151,7 +154,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.person_rounded),
-              title: const Text('Ir para o artista'),
+              title: Text(l10n.searchGoToArtist),
               onTap: () {
                 Navigator.pop(context);
                 openArtistPage(this.context, artistName: track.artist);
@@ -164,6 +167,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _showAddToPlaylistDialog(TrackModel track) {
+    final l10n = AppLocalizations.of(context);
     final playlists = ref.read(playlistsProvider).value ?? const [];
     showModalBottomSheet<void>(
       context: context,
@@ -172,19 +176,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(
-                'Adicionar à Playlist',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                l10n.searchAddToPlaylistTitle,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
             ),
             if (playlists.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(20),
+              Padding(
+                padding: const EdgeInsets.all(20),
                 child: Text(
-                  'Crie uma playlist na Biblioteca primeiro.',
-                  style: TextStyle(color: LumaColors.textSecondary),
+                  l10n.searchCreatePlaylistFirst,
+                  style: const TextStyle(color: LumaColors.textSecondary),
                 ),
               )
             else
@@ -192,7 +196,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 (p) => ListTile(
                   leading: const Icon(Icons.queue_music_rounded),
                   title: Text(p.name),
-                  subtitle: Text('${p.trackCount} músicas'),
+                  subtitle: Text(l10n.libraryTracksCount(p.trackCount)),
                   onTap: () async {
                     await ref
                         .read(libraryRepositoryProvider)
@@ -200,7 +204,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     if (context.mounted) Navigator.pop(context);
                     if (mounted) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
-                        SnackBar(content: Text('Adicionada em "${p.name}"')),
+                        SnackBar(content: Text(l10n.searchAddedToPlaylist(p.name))),
                       );
                     }
                   },
@@ -212,7 +216,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _buildResults() {
+  Widget _buildResults(AppLocalizations l10n) {
     if (_loading) {
       return const Expanded(
         child: Center(
@@ -236,7 +240,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     if (_tab == _SearchTab.songs) {
-      if (_songs.isEmpty) return _emptyState();
+      if (_songs.isEmpty) return _emptyState(l10n);
       return Expanded(
         child: ListView.builder(
           itemCount: _songs.length,
@@ -267,7 +271,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     if (_tab == _SearchTab.albums) {
-      if (_albums.isEmpty) return _emptyState();
+      if (_albums.isEmpty) return _emptyState(l10n);
       final favAlbumIds = (ref.watch(favoriteAlbumsProvider).value ?? const [])
           .map((a) => a.id)
           .toSet();
@@ -314,7 +318,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
     }
 
-    if (_artists.isEmpty) return _emptyState();
+    if (_artists.isEmpty) return _emptyState(l10n);
     final favArtistIds = (ref.watch(favoriteArtistsProvider).value ?? const [])
         .map((a) => a.id)
         .toSet();
@@ -363,21 +367,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _emptyState() {
-    return const Expanded(
+  Widget _emptyState(AppLocalizations l10n) {
+    return Expanded(
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.search_rounded,
               size: 52,
               color: LumaColors.textMuted,
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             Text(
-              'Busque músicas, álbuns ou artistas',
-              style: TextStyle(color: LumaColors.textSecondary),
+              l10n.searchEmpty,
+              style: const TextStyle(color: LumaColors.textSecondary),
             ),
           ],
         ),
@@ -387,8 +391,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Buscar')),
+      appBar: AppBar(title: Text(l10n.searchTitle)),
       body: Column(
         children: [
           Padding(
@@ -399,7 +404,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               onSubmitted: (v) => _runSearch(v.trim()),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Músicas, álbuns, artistas...',
+                hintText: l10n.searchHint,
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _controller.text.isNotEmpty
                     ? IconButton(
@@ -418,26 +423,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: Row(
               children: [
                 ChoiceChip(
-                  label: const Text('Músicas'),
+                  label: Text(l10n.searchTabSongs),
                   selected: _tab == _SearchTab.songs,
                   onSelected: (_) => _switchTab(_SearchTab.songs),
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
-                  label: const Text('Álbuns'),
+                  label: Text(l10n.searchTabAlbums),
                   selected: _tab == _SearchTab.albums,
                   onSelected: (_) => _switchTab(_SearchTab.albums),
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
-                  label: const Text('Artistas'),
+                  label: Text(l10n.searchTabArtists),
                   selected: _tab == _SearchTab.artists,
                   onSelected: (_) => _switchTab(_SearchTab.artists),
                 ),
               ],
             ),
           ),
-          _buildResults(),
+          _buildResults(l10n),
         ],
       ),
     );

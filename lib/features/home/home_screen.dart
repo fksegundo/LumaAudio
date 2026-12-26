@@ -7,6 +7,7 @@ import '../../core/theme/luma_theme.dart';
 import '../../core/utils/string_similarity.dart';
 import '../../data/models/ai_recommendations.dart';
 import '../../core/widgets/luma_brand.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../ai/create_ai_playlist_sheet.dart';
 import '../shared/artist_navigation.dart';
 import '../shared/track_tile.dart';
@@ -22,11 +23,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _refreshingAi = false;
 
-  String _greeting() {
+  String _greeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Bom dia';
-    if (hour < 18) return 'Boa tarde';
-    return 'Boa noite';
+    if (hour < 12) return l10n.greetingMorning;
+    if (hour < 18) return l10n.greetingAfternoon;
+    return l10n.greetingEvening;
   }
 
   List<Color> _moodColors(String mood) {
@@ -50,8 +51,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.invalidate(aiHomeFeedProvider);
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao atualizar IA: $e')),
+          SnackBar(content: Text(l10n.homeAiRefreshError(e.toString()))),
         );
       }
     } finally {
@@ -70,8 +72,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await repo.addTrackToPlaylist(playlist.id, mix.tracks[i], position: i);
     }
     if (mounted) {
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Playlist "${mix.title}" salva na Biblioteca!')),
+        SnackBar(content: Text(l10n.homePlaylistSaved(mix.title))),
       );
       context.go('/library/playlist/${playlist.id}');
     }
@@ -79,6 +82,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final playlists = ref.watch(playlistsProvider).value ?? const [];
     final recentTracks = ref.watch(recentTracksProvider).value ?? const [];
     final downloaded = ref.watch(downloadedTracksProvider).value ?? const [];
@@ -138,18 +142,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 const LumaAudioLogoMark(size: 26),
                 const SizedBox(width: 10),
-                Text(_greeting()),
+                Text(_greeting(l10n)),
               ],
             ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.auto_awesome_rounded),
-                tooltip: 'Criar playlist com IA',
+                tooltip: l10n.tooltipCreateAiPlaylist,
                 onPressed: () => showCreateAiPlaylistSheet(context),
               ),
               IconButton(
                 icon: const Icon(Icons.playlist_add_rounded),
-                tooltip: 'Importar do Spotify',
+                tooltip: l10n.tooltipImportSpotify,
                 onPressed: () => showImportSpotifySheet(context),
               ),
             ],
@@ -163,7 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: _QuickActionCard(
                       icon: Icons.sync_rounded,
-                      title: 'Trazer do\nSpotify',
+                      title: l10n.actionImportSpotify,
                       accentColor: LumaColors.accent,
                       onTap: () => showImportSpotifySheet(context),
                     ),
@@ -172,7 +176,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: _QuickActionCard(
                       icon: Icons.auto_awesome_rounded,
-                      title: 'Criar com\nIA',
+                      title: l10n.actionCreateAi,
                       accentColor: LumaColors.indigo,
                       onTap: () => showCreateAiPlaylistSheet(context),
                     ),
@@ -183,12 +187,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           // User playlists grid
           if (playlists.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                 child: Text(
-                  'Suas Playlists',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  l10n.homeYourPlaylists,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -245,12 +252,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
           if (dashboardArtists.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 20, 16, 10),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
                 child: Text(
-                  'Artistas',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  l10n.homeArtists,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -314,10 +324,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     size: 18,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Feito para você',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      l10n.homeMadeForYou,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -331,7 +344,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           )
                         : const Icon(Icons.refresh_rounded, size: 20),
-                    tooltip: 'Atualizar recomendações IA',
+                    tooltip: l10n.tooltipRefreshRecommendations,
                     onPressed: _refreshingAi ? null : _refreshAiFeed,
                   ),
                 ],
@@ -339,12 +352,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           aiFeedAsync.when(
-            loading: () => const SliverToBoxAdapter(
+            loading: () => SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                 child: Row(
                   children: [
-                    SizedBox(
+                    const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
@@ -352,11 +365,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         color: LumaColors.accent,
                       ),
                     ),
-                    SizedBox(width: 12),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Analisando seu perfil musical...',
-                        style: TextStyle(
+                        l10n.homeAnalyzingProfile,
+                        style: const TextStyle(
                           color: LumaColors.textSecondary,
                           fontSize: 13,
                         ),
@@ -383,10 +396,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         size: 20,
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Recomendações IA indisponíveis agora.',
-                          style: TextStyle(
+                          l10n.homeRecommendationsUnavailable,
+                          style: const TextStyle(
                             color: LumaColors.textSecondary,
                             fontSize: 12.5,
                           ),
@@ -394,7 +407,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       TextButton(
                         onPressed: _refreshAiFeed,
-                        child: const Text('Tentar'),
+                        child: Text(l10n.retry),
                       ),
                     ],
                   ),
@@ -471,7 +484,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                           size: 20,
                                           color: Colors.white70,
                                         ),
-                                        tooltip: 'Salvar como playlist',
+                                        tooltip: l10n.tooltipSaveAsPlaylist,
                                         onPressed: () =>
                                             _saveMixAsPlaylist(mix),
                                       ),
@@ -492,7 +505,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   Text(
                                     mix.subtitle.isNotEmpty
                                         ? mix.subtitle
-                                        : '${mix.tracks.length} músicas',
+                                        : l10n.homeTrackCount(mix.tracks.length),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -508,11 +521,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   if (feed.discoverTracks.isNotEmpty) ...[
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 18, 16, 4),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
                       child: Text(
-                        'Descobertas para você',
-                        style: TextStyle(
+                        l10n.homeDiscoverForYou,
+                        style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
@@ -533,21 +546,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           if (downloaded.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 20, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
                 child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.offline_pin_rounded,
                       color: LumaColors.accent,
                       size: 18,
                     ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Text(
-                      'Disponíveis Offline',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      l10n.homeAvailableOffline,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -569,12 +584,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
           if (recentTracks.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 20, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
                 child: Text(
-                  'Recentes',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  l10n.homeRecent,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

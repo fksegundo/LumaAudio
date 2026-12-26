@@ -6,6 +6,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/widgets/luma_brand.dart';
 import '../../data/models/track.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/track_tile.dart';
 import '../spotify_import/import_spotify_sheet.dart';
 
@@ -22,6 +23,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   _LibraryFilter _filter = _LibraryFilter.all;
 
   void _showAboutSheet() {
+    final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: LumaColors.surface,
@@ -48,50 +50,50 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-              const Text(
-                'Aviso de não afiliação',
-                style: TextStyle(
+              Text(
+                l10n.aboutDisclaimerTitle,
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: LumaColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'O LumaAudio é um projeto independente e open-source. '
-                'Não é afiliado, endossado ou patrocinado pelo YouTube, Google ou Spotify. '
-                'Todas as marcas registradas pertencem aos seus respectivos proprietários.',
-                style: TextStyle(
+              Text(
+                l10n.aboutDisclaimerBody,
+                style: const TextStyle(
                   color: LumaColors.textSecondary,
                   fontSize: 13.5,
                   height: 1.45,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'LumaAudio is not affiliated with or endorsed by YouTube, Google, or Spotify.',
-                style: TextStyle(
-                  color: LumaColors.textMuted,
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  height: 1.4,
+              if (Localizations.localeOf(context).languageCode != 'en') ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'LumaAudio is not affiliated with or endorsed by YouTube, Google, or Spotify.',
+                  style: TextStyle(
+                    color: LumaColors.textMuted,
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                    height: 1.4,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               const Divider(height: 1),
               const SizedBox(height: 16),
-              const Text(
-                'Licença',
-                style: TextStyle(
+              Text(
+                l10n.aboutLicenseTitle,
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: LumaColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Distribuído sob a licença GNU General Public License v3.0 (GPL-3.0).',
-                style: TextStyle(
+              Text(
+                l10n.aboutLicenseBody,
+                style: const TextStyle(
                   color: LumaColors.textSecondary,
                   fontSize: 13.5,
                   height: 1.45,
@@ -105,25 +107,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _showCreatePlaylistDialog() async {
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: LumaColors.surfaceElevated,
-        title: const Text('Nova Playlist'),
+        title: Text(l10n.libraryNewPlaylist),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Nome da playlist'),
+          decoration: InputDecoration(hintText: l10n.libraryPlaylistNameHint),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Criar'),
+            child: Text(l10n.create),
           ),
         ],
       ),
@@ -138,7 +141,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
   }
 
-  Widget _buildActiveDownloadsBanner() {
+  Widget _buildActiveDownloadsBanner(AppLocalizations l10n) {
     final tasks = ref.watch(downloadTasksProvider).value ?? const {};
     final active = tasks.values
         .where((t) =>
@@ -163,15 +166,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     String statusLabel;
     if (waitingWifi) {
-      statusLabel = 'Aguardando Wi-Fi ($queuedCount na fila)';
+      statusLabel = l10n.libraryWaitingWifi(queuedCount);
     } else if (downloading.isNotEmpty) {
       final current = downloading.first;
       statusLabel =
-          'Baixando "${current.title}" • ${current.percent}%${current.formattedSize.isNotEmpty ? ' (${current.formattedSize})' : ''}';
+          '${l10n.libraryDownloadingTrack(current.title, current.percent)}'
+          '${current.formattedSize.isNotEmpty ? ' (${current.formattedSize})' : ''}';
     } else if (queuedCount > 0) {
-      statusLabel = '$queuedCount download(s) na fila';
+      statusLabel = l10n.libraryQueuedDownloads(queuedCount);
     } else {
-      statusLabel = '$failedCount download(s) falharam';
+      statusLabel = l10n.libraryFailedDownloads(failedCount);
     }
 
     return Container(
@@ -247,6 +251,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final playlists = ref.watch(playlistsProvider).value ?? const [];
     final favAlbums = ref.watch(favoriteAlbumsProvider).value ?? const [];
     final favArtists = ref.watch(favoriteArtistsProvider).value ?? const [];
@@ -256,21 +261,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sua Biblioteca'),
+        title: Text(l10n.libraryTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.sync_rounded),
-            tooltip: 'Importar do Spotify',
+            tooltip: l10n.tooltipImportSpotify,
             onPressed: () => showImportSpotifySheet(context),
           ),
           IconButton(
             icon: const Icon(Icons.add_rounded),
-            tooltip: 'Nova Playlist',
+            tooltip: l10n.tooltipNewPlaylist,
             onPressed: _showCreatePlaylistDialog,
           ),
           IconButton(
             icon: const Icon(Icons.info_outline_rounded),
-            tooltip: 'Sobre o LumaAudio',
+            tooltip: l10n.tooltipAbout,
             onPressed: _showAboutSheet,
           ),
         ],
@@ -282,26 +287,41 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
-                _buildFilterChip('Todos', _LibraryFilter.all),
+                _buildFilterChip(l10n.libraryFilterAll, _LibraryFilter.all),
                 const SizedBox(width: 8),
-                _buildFilterChip('Playlists', _LibraryFilter.playlists),
+                _buildFilterChip(
+                  l10n.libraryFilterPlaylists,
+                  _LibraryFilter.playlists,
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip('Álbuns', _LibraryFilter.albums),
+                _buildFilterChip(
+                  l10n.libraryFilterAlbums,
+                  _LibraryFilter.albums,
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip('Artistas', _LibraryFilter.artists),
+                _buildFilterChip(
+                  l10n.libraryFilterArtists,
+                  _LibraryFilter.artists,
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip('Curtidas', _LibraryFilter.liked),
+                _buildFilterChip(
+                  l10n.libraryFilterLiked,
+                  _LibraryFilter.liked,
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip('Offline', _LibraryFilter.offline),
+                _buildFilterChip(
+                  l10n.libraryFilterOffline,
+                  _LibraryFilter.offline,
+                ),
               ],
             ),
           ),
           SwitchListTile(
             dense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            title: const Text(
-              'Baixar apenas no Wi-Fi',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+            title: Text(
+              l10n.libraryWifiOnly,
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
             ),
             secondary: const Icon(
               Icons.wifi_rounded,
@@ -320,7 +340,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               }
             },
           ),
-          _buildActiveDownloadsBanner(),
+          _buildActiveDownloadsBanner(l10n),
           const Divider(height: 1),
           Expanded(
             child: ListView(
@@ -333,8 +353,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         backgroundColor: LumaColors.surfaceElevated,
                         child: Icon(Icons.sync_rounded, color: LumaColors.accent),
                       ),
-                      title: const Text('Importar playlist do Spotify'),
-                      subtitle: const Text('Link público ou CSV'),
+                      title: Text(l10n.libraryImportSpotifyTitle),
+                      subtitle: Text(l10n.libraryImportSpotifySubtitle),
                       onTap: () => showImportSpotifySheet(context),
                     ),
                   ...playlists.map(
@@ -362,7 +382,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           ],
                           Expanded(
                             child: Text(
-                              '${playlist.isSpotify ? 'Spotify • ' : ''}${playlist.trackCount} músicas',
+                              '${playlist.isSpotify ? 'Spotify • ' : ''}${l10n.libraryTracksCount(playlist.trackCount)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -382,23 +402,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 if (_filter == _LibraryFilter.all ||
                     _filter == _LibraryFilter.albums) ...[
                   if (_filter == _LibraryFilter.albums && favAlbums.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
+                    Padding(
+                      padding: const EdgeInsets.all(32),
                       child: Center(
                         child: Text(
-                          'Nenhum álbum favoritado ainda.\nBusque um álbum na aba Buscar.',
+                          l10n.libraryNoFavAlbums,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: LumaColors.textSecondary),
+                          style: const TextStyle(
+                            color: LumaColors.textSecondary,
+                          ),
                         ),
                       ),
                     )
                   else ...[
                     if (_filter == _LibraryFilter.all && favAlbums.isNotEmpty)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                         child: Text(
-                          'Álbuns Favoritos',
-                          style: TextStyle(
+                          l10n.libraryFavAlbumsHeader,
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: LumaColors.textSecondary,
@@ -416,8 +438,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ),
                         subtitle: Text(
                           album.year != null
-                              ? 'Álbum • ${album.artist} • ${album.year}'
-                              : 'Álbum • ${album.artist}',
+                              ? '${l10n.libraryAlbumLabel} • ${album.artist} • ${album.year}'
+                              : '${l10n.libraryAlbumLabel} • ${album.artist}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -434,23 +456,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 if (_filter == _LibraryFilter.all ||
                     _filter == _LibraryFilter.artists) ...[
                   if (_filter == _LibraryFilter.artists && favArtists.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
+                    Padding(
+                      padding: const EdgeInsets.all(32),
                       child: Center(
                         child: Text(
-                          'Nenhum artista favoritado ainda.\nBusque um artista na aba Buscar.',
+                          l10n.libraryNoFavArtists,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: LumaColors.textSecondary),
+                          style: const TextStyle(
+                            color: LumaColors.textSecondary,
+                          ),
                         ),
                       ),
                     )
                   else ...[
                     if (_filter == _LibraryFilter.all && favArtists.isNotEmpty)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                         child: Text(
-                          'Artistas Favoritos',
-                          style: TextStyle(
+                          l10n.libraryFavArtistsHeader,
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: LumaColors.textSecondary,
@@ -470,9 +494,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        subtitle: const Text(
-                          'Artista',
-                          style: TextStyle(
+                        subtitle: Text(
+                          l10n.libraryArtistLabel,
+                          style: const TextStyle(
                             color: LumaColors.textSecondary,
                             fontSize: 12.5,
                           ),
@@ -486,12 +510,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ],
                 if (_filter == _LibraryFilter.liked) ...[
                   if (liked.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
+                    Padding(
+                      padding: const EdgeInsets.all(32),
                       child: Center(
                         child: Text(
-                          'Nenhuma música curtida ainda.',
-                          style: TextStyle(color: LumaColors.textSecondary),
+                          l10n.libraryNoLikedTracks,
+                          style: const TextStyle(
+                            color: LumaColors.textSecondary,
+                          ),
                         ),
                       ),
                     )
@@ -508,12 +534,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ],
                 if (_filter == _LibraryFilter.offline) ...[
                   if (offline.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
+                    Padding(
+                      padding: const EdgeInsets.all(32),
                       child: Center(
                         child: Text(
-                          'Nenhuma música baixada para modo offline.',
-                          style: TextStyle(color: LumaColors.textSecondary),
+                          l10n.libraryNoOfflineTracks,
+                          style: const TextStyle(
+                            color: LumaColors.textSecondary,
+                          ),
                         ),
                       ),
                     )

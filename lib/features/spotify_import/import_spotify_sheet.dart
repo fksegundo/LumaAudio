@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../services/import/spotify_import_service.dart';
 
 Future<void> showImportSpotifySheet(BuildContext context) {
@@ -73,9 +74,10 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
   }
 
   Future<void> _startUrlImport() async {
+    final l10n = AppLocalizations.of(context);
     final input = _urlController.text.trim();
     if (input.isEmpty) {
-      setState(() => _error = 'Cole o link de uma playlist pública do Spotify.');
+      setState(() => _error = l10n.importEmptyUrlError);
       return;
     }
     final stream = ref
@@ -85,6 +87,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
   }
 
   Future<void> _startCsvImport() async {
+    final l10n = AppLocalizations.of(context);
     try {
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -95,7 +98,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
       final picked = files.first;
       final path = picked.path;
       if (path == null) {
-        setState(() => _error = 'Não foi possível ler o arquivo selecionado.');
+        setState(() => _error = l10n.importFileReadError);
         return;
       }
 
@@ -112,13 +115,14 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
       await _consumeImportStream(stream);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Erro ao ler CSV: $e');
+        setState(() => _error = l10n.importCsvReadError(e.toString()));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final progress = _progress;
 
@@ -141,14 +145,14 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Importar do Spotify',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          Text(
+            l10n.importTitle,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Re-importar o mesmo link atualiza a playlist sem duplicar.',
-            style: TextStyle(color: LumaColors.textSecondary, fontSize: 12.5),
+          Text(
+            l10n.importSubtitle,
+            style: const TextStyle(color: LumaColors.textSecondary, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
           TabBar(
@@ -156,9 +160,9 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
             indicatorColor: LumaColors.accent,
             labelColor: LumaColors.accent,
             unselectedLabelColor: LumaColors.textSecondary,
-            tabs: const [
-              Tab(text: 'Link Público'),
-              Tab(text: 'Arquivo CSV'),
+            tabs: [
+              Tab(text: l10n.importTabUrl),
+              Tab(text: l10n.importTabCsv),
             ],
           ),
           const SizedBox(height: 16),
@@ -182,7 +186,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
                     ElevatedButton.icon(
                       onPressed: _importing ? null : _startUrlImport,
                       icon: const Icon(Icons.sync_rounded),
-                      label: const Text('Importar Playlist'),
+                      label: Text(l10n.importButton),
                     ),
                   ],
                 ),
@@ -192,16 +196,16 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
                     TextField(
                       controller: _csvNameController,
                       enabled: !_importing,
-                      decoration: const InputDecoration(
-                        hintText: 'Nome da playlist (opcional)',
-                        prefixIcon: Icon(Icons.edit_outlined),
+                      decoration: InputDecoration(
+                        hintText: l10n.importCsvNameHint,
+                        prefixIcon: const Icon(Icons.edit_outlined),
                       ),
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
                       onPressed: _importing ? null : _startCsvImport,
                       icon: const Icon(Icons.upload_file_rounded),
-                      label: const Text('Escolher CSV (Exportify / Soundiiz)'),
+                      label: Text(l10n.importChooseCsv),
                     ),
                   ],
                 ),
@@ -235,9 +239,8 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
               )
             else ...[
               Text(
-                'Concluído! +${progress.addedCount} adicionadas, '
-                '${progress.reusedCount} reaproveitadas'
-                '${progress.lowConfidenceCount > 0 ? ', ${progress.lowConfidenceCount} para revisar' : ''}.',
+                '${l10n.importDone(progress.addedCount, progress.reusedCount)}'
+                '${progress.lowConfidenceCount > 0 ? ', ${l10n.importToReview(progress.lowConfidenceCount)}' : ''}.',
                 style: const TextStyle(
                   color: LumaColors.accent,
                   fontWeight: FontWeight.w600,
@@ -252,7 +255,7 @@ class _ImportSpotifySheetState extends ConsumerState<ImportSpotifySheet>
                     Navigator.of(context).pop();
                     context.go('/library/playlist/$id');
                   },
-                  child: Text('Abrir "${progress.playlist!.name}"'),
+                  child: Text(l10n.importOpenPlaylist(progress.playlist!.name)),
                 ),
               ],
             ],

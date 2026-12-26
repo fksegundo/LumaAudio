@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/utils/artwork_url.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/track_tile.dart';
 
 class ArtistDetailScreen extends ConsumerWidget {
@@ -76,6 +77,7 @@ class ArtistDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final shouldResolveByName =
         artistId == 'resolve' && artistName != null && artistName!.isNotEmpty;
     final detailAsync = shouldResolveByName
@@ -96,7 +98,7 @@ class ArtistDetailScreen extends ConsumerWidget {
           appBar: AppBar(),
           body: Center(
             child: Text(
-              'Erro ao carregar artista: $e',
+              l10n.artistLoadError(e.toString()),
               style: const TextStyle(color: LumaColors.textSecondary),
             ),
           ),
@@ -105,7 +107,7 @@ class ArtistDetailScreen extends ConsumerWidget {
           if (data == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: const Center(child: Text('Artista não encontrado.')),
+              body: Center(child: Text(l10n.artistNotFound)),
             );
           }
 
@@ -201,9 +203,9 @@ class ArtistDetailScreen extends ConsumerWidget {
                               .read(libraryRepositoryProvider)
                               .toggleFavoriteArtist(data.artist),
                           icon: const Icon(Icons.check_rounded, size: 18),
-                          label: const Text(
-                            'Seguindo',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          label: Text(
+                            l10n.artistFollowing,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         )
                       else
@@ -220,9 +222,9 @@ class ArtistDetailScreen extends ConsumerWidget {
                           onPressed: () => ref
                               .read(libraryRepositoryProvider)
                               .toggleFavoriteArtist(data.artist),
-                          child: const Text(
-                            'Seguir',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          child: Text(
+                            l10n.artistFollow,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       const Spacer(),
@@ -234,7 +236,7 @@ class ArtistDetailScreen extends ConsumerWidget {
                               : LumaColors.textSecondary,
                           size: 26,
                         ),
-                        tooltip: 'Reprodução aleatória',
+                        tooltip: l10n.tooltipShuffle,
                         onPressed: data.topSongs.isEmpty
                             ? null
                             : () async {
@@ -279,13 +281,15 @@ class ArtistDetailScreen extends ConsumerWidget {
                 ),
               ),
               if (data.topSongs.isNotEmpty) ...[
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                     child: Text(
-                      'Populares',
-                      style:
-                          TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                      l10n.artistPopular,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -326,13 +330,15 @@ class ArtistDetailScreen extends ConsumerWidget {
                 ),
               ],
               if (data.albums.isNotEmpty) ...[
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(16, 22, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 12),
                     child: Text(
-                      'Álbuns e Singles',
-                      style:
-                          TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                      l10n.artistAlbumsAndSingles,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),

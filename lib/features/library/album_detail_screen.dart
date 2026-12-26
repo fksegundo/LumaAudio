@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../data/models/album_artist.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/artist_navigation.dart';
 import '../shared/track_tile.dart';
 
@@ -17,6 +18,7 @@ class AlbumDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     AlbumDetailData data,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final playlists = ref.read(playlistsProvider).value ?? const [];
     showModalBottomSheet<void>(
       context: context,
@@ -25,11 +27,11 @@ class AlbumDetailScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(
-                'Adicionar álbum à Biblioteca',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                l10n.albumAddToLibrary,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
             ),
             ListTile(
@@ -37,8 +39,8 @@ class AlbumDetailScreen extends ConsumerWidget {
                 backgroundColor: LumaColors.accent,
                 child: Icon(Icons.playlist_add_rounded, color: Colors.black),
               ),
-              title: const Text('Salvar como nova playlist'),
-              subtitle: Text('${data.tracks.length} faixas'),
+              title: Text(l10n.albumSaveAsNewPlaylist),
+              subtitle: Text(l10n.albumTracksCount(data.tracks.length)),
               onTap: () async {
                 final repo = ref.read(libraryRepositoryProvider);
                 final created = await repo.saveAlbumAsPlaylist(data);
@@ -46,9 +48,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(
-                        'Álbum salvo como playlist "${created.name}"!',
-                      ),
+                      content: Text(l10n.albumSavedAsPlaylist(created.name)),
                     ),
                   );
                 }
@@ -59,7 +59,7 @@ class AlbumDetailScreen extends ConsumerWidget {
               (p) => ListTile(
                 leading: const Icon(Icons.queue_music_rounded),
                 title: Text(p.name),
-                subtitle: Text('${p.trackCount} músicas'),
+                subtitle: Text(l10n.libraryTracksCount(p.trackCount)),
                 onTap: () async {
                   await ref
                       .read(libraryRepositoryProvider)
@@ -68,7 +68,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Álbum adicionado em "${p.name}"!'),
+                        content: Text(l10n.albumAddedToPlaylist(p.name)),
                       ),
                     );
                   }
@@ -83,6 +83,7 @@ class AlbumDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final detailAsync = ref.watch(albumDetailProvider(albumId));
     final isFav = ref.watch(isAlbumFavoriteProvider(albumId)).value ?? false;
 
@@ -98,7 +99,7 @@ class AlbumDetailScreen extends ConsumerWidget {
           appBar: AppBar(),
           body: Center(
             child: Text(
-              'Erro ao carregar álbum: $e',
+              l10n.albumLoadError(e.toString()),
               style: const TextStyle(color: LumaColors.textSecondary),
             ),
           ),
@@ -107,8 +108,8 @@ class AlbumDetailScreen extends ConsumerWidget {
           if (data == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: const Center(
-                child: Text('Álbum não encontrado.'),
+              body: Center(
+                child: Text(l10n.albumNotFound),
               ),
             );
           }
@@ -127,14 +128,16 @@ class AlbumDetailScreen extends ConsumerWidget {
                           : Icons.favorite_border_rounded,
                       color: isFav ? LumaColors.accent : LumaColors.textPrimary,
                     ),
-                    tooltip: isFav ? 'Remover dos favoritos' : 'Favoritar álbum',
+                    tooltip: isFav
+                        ? l10n.tooltipFollowRemove
+                        : l10n.tooltipFavoriteAlbum,
                     onPressed: () => ref
                         .read(libraryRepositoryProvider)
                         .toggleFavoriteAlbum(data.album),
                   ),
                   IconButton(
                     icon: const Icon(Icons.playlist_add_rounded),
-                    tooltip: 'Adicionar à playlist',
+                    tooltip: l10n.tooltipAddToPlaylist,
                     onPressed: () =>
                         _showAddAlbumToPlaylist(context, ref, data),
                   ),
@@ -194,7 +197,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                             children: [
                               Flexible(
                                 child: Text(
-                                  '${data.album.artist}${data.album.year != null ? ' • ${data.album.year}' : ''} • ${data.tracks.length} faixas',
+                                  '${data.album.artist}${data.album.year != null ? ' • ${data.album.year}' : ''} • ${l10n.albumTracksCount(data.tracks.length)}',
                                   style: const TextStyle(
                                     color: LumaColors.textSecondary,
                                     fontSize: 13,
@@ -221,14 +224,14 @@ class AlbumDetailScreen extends ConsumerWidget {
                                     .read(audioHandlerProvider)
                                     .playTracks(data.tracks, startIndex: 0),
                             icon: const Icon(Icons.play_arrow_rounded),
-                            label: const Text('Tocar'),
+                            label: Text(l10n.play),
                           ),
                           const SizedBox(width: 10),
                           OutlinedButton.icon(
                             onPressed: () =>
                                 _showAddAlbumToPlaylist(context, ref, data),
                             icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                            label: const Text('Salvar na Biblioteca'),
+                            label: Text(l10n.saveToLibrary),
                           ),
                         ],
                       ),

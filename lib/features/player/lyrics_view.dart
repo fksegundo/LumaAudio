@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../data/models/track.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class LyricsView extends ConsumerStatefulWidget {
   final TrackModel track;
@@ -53,6 +54,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final lyricsAsync = ref.watch(trackLyricsProvider(widget.track));
     final position = ref.watch(positionProvider).value ?? Duration.zero;
 
@@ -64,43 +66,46 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: lyricsAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(
+              const CircularProgressIndicator(
                 strokeWidth: 2.5,
                 color: LumaColors.accent,
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
-                'Buscando letra sincronizada...',
-                style: TextStyle(color: LumaColors.textSecondary, fontSize: 13),
+                l10n.lyricsLoading,
+                style: const TextStyle(
+                  color: LumaColors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
         ),
-        error: (_, _) => const Center(
+        error: (_, _) => Center(
           child: Text(
-            'Não foi possível carregar a letra agora.',
-            style: TextStyle(color: LumaColors.textSecondary),
+            l10n.lyricsError,
+            style: const TextStyle(color: LumaColors.textSecondary),
           ),
         ),
         data: (lyrics) {
           if (lyrics == null || !lyrics.hasAnyLyrics) {
-            return const Center(
+            return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.lyrics_outlined,
                     size: 44,
                     color: LumaColors.textMuted,
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 10),
                   Text(
-                    'Letra não disponível para esta faixa.',
-                    style: TextStyle(
+                    l10n.lyricsUnavailable,
+                    style: const TextStyle(
                       color: LumaColors.textSecondary,
                       fontSize: 14,
                     ),
@@ -141,9 +146,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                         color: LumaColors.accent.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Text(
-                        'KARAOKÊ SINCRONIZADO',
-                        style: TextStyle(
+                      child: Text(
+                        l10n.lyricsSyncedBadge,
+                        style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.9,
@@ -152,9 +157,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                       ),
                     ),
                     const Spacer(),
-                    const Text(
-                      'Toque para avançar',
-                      style: TextStyle(
+                    Text(
+                      l10n.lyricsTapToSeek,
+                      style: const TextStyle(
                         fontSize: 11,
                         color: LumaColors.textMuted,
                       ),

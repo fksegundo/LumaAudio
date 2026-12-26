@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,6 +15,7 @@ import 'features/onboarding/onboarding_screen.dart';
 import 'features/search/search_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/stats/stats_screen.dart';
+import 'l10n/generated/app_localizations.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -106,6 +108,28 @@ class LumaAudioApp extends ConsumerStatefulWidget {
 class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
   GoRouter? _router;
 
+  static const List<LocalizationsDelegate<dynamic>> _localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ];
+
+  static Locale _resolveLocale(
+    Locale? locale,
+    Iterable<Locale> supportedLocales,
+  ) {
+    if (locale != null) {
+      for (final supported in supportedLocales) {
+        if (supported.languageCode == locale.languageCode) {
+          return supported;
+        }
+      }
+    }
+    return const Locale('en');
+  }
+
   @override
   Widget build(BuildContext context) {
     final onboardAsync = ref.watch(onboardingCompletedProvider);
@@ -115,6 +139,9 @@ class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
         title: 'LumaAudio',
         debugShowCheckedModeBanner: false,
         theme: LumaTheme.dark(),
+        localizationsDelegates: _localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localeResolutionCallback: _resolveLocale,
         home: const Scaffold(
           body: Center(
             child: LumaAudioLogoMark(size: 84),
@@ -127,6 +154,9 @@ class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
           title: 'LumaAudio',
           debugShowCheckedModeBanner: false,
           theme: LumaTheme.dark(),
+          localizationsDelegates: _localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localeResolutionCallback: _resolveLocale,
           routerConfig: _router!,
         );
       },
@@ -136,6 +166,9 @@ class _LumaAudioAppState extends ConsumerState<LumaAudioApp> {
           title: 'LumaAudio',
           debugShowCheckedModeBanner: false,
           theme: LumaTheme.dark(),
+          localizationsDelegates: _localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localeResolutionCallback: _resolveLocale,
           routerConfig: _router!,
         );
       },

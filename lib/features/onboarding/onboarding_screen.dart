@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/widgets/luma_brand.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -16,30 +17,6 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final PageController _controller = PageController();
   int _page = 0;
-
-  static const _slides = <_SlideData>[
-    _SlideData(
-      icon: Icons.graphic_eq_rounded,
-      color: LumaColors.accent,
-      title: 'Seu som, sem limites',
-      subtitle:
-          'Descubra músicas, álbuns e artistas com reprodução em segundo plano, Bluetooth e letras sincronizadas no estilo karaokê.',
-    ),
-    _SlideData(
-      icon: Icons.sync_rounded,
-      color: LumaColors.indigo,
-      title: 'Traga suas playlists do Spotify',
-      subtitle:
-          'Cole um link público ou importe CSV do Exportify / Soundiiz. Re-importar atualiza sem duplicar.',
-    ),
-    _SlideData(
-      icon: Icons.auto_awesome_rounded,
-      color: LumaColors.cyan,
-      title: 'Offline e playlists sob medida',
-      subtitle:
-          'Baixe faixas e playlists com acompanhamento em porcentagem e receba mixes inteligentes baseados no seu gosto.',
-    ),
-  ];
 
   @override
   void dispose() {
@@ -57,7 +34,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLast = _page == _slides.length - 1;
+    final l10n = AppLocalizations.of(context);
+    final slides = <_SlideData>[
+      _SlideData(
+        icon: Icons.graphic_eq_rounded,
+        color: LumaColors.accent,
+        title: l10n.onboardingSlide1Title,
+        subtitle: l10n.onboardingSlide1Subtitle,
+      ),
+      _SlideData(
+        icon: Icons.sync_rounded,
+        color: LumaColors.indigo,
+        title: l10n.onboardingSlide2Title,
+        subtitle: l10n.onboardingSlide2Subtitle,
+      ),
+      _SlideData(
+        icon: Icons.auto_awesome_rounded,
+        color: LumaColors.cyan,
+        title: l10n.onboardingSlide3Title,
+        subtitle: l10n.onboardingSlide3Subtitle,
+      ),
+    ];
+    final isLast = _page == slides.length - 1;
 
     return Scaffold(
       body: Container(
@@ -83,9 +81,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     const LumaAudioWordmark(iconSize: 28, fontSize: 19),
                     TextButton(
                       onPressed: _finish,
-                      child: const Text(
-                        'Pular',
-                        style: TextStyle(color: LumaColors.textSecondary),
+                      child: Text(
+                        l10n.onboardingSkip,
+                        style: const TextStyle(color: LumaColors.textSecondary),
                       ),
                     ),
                   ],
@@ -94,10 +92,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Expanded(
                 child: PageView.builder(
                   controller: _controller,
-                  itemCount: _slides.length,
+                  itemCount: slides.length,
                   onPageChanged: (index) => setState(() => _page = index),
                   itemBuilder: (context, index) {
-                    final slide = _slides[index];
+                    final slide = slides[index];
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 28),
                       child: Column(
@@ -153,7 +151,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(
-                  _slides.length,
+                  slides.length,
                   (i) => AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -183,7 +181,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         );
                       }
                     },
-                    child: Text(isLast ? 'Começar' : 'Próximo'),
+                    child: Text(
+                      isLast ? l10n.onboardingStart : l10n.onboardingNext,
+                    ),
                   ),
                 ),
               ),

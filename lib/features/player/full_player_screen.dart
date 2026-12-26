@@ -7,6 +7,7 @@ import 'package:palette_generator/palette_generator.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/utils/artwork_url.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../services/audio/luma_audio_handler.dart';
 import '../shared/track_tile.dart';
 import 'lyrics_view.dart';
@@ -59,19 +60,20 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
     return '$mins:${secs.toString().padLeft(2, '0')}';
   }
 
-  String _offlineFormatLabel(String? localFilePath) {
+  String _offlineFormatLabel(AppLocalizations l10n, String? localFilePath) {
     if (localFilePath == null || localFilePath.isEmpty) {
-      return 'Offline';
+      return l10n.playerOffline;
     }
     final dotIndex = localFilePath.lastIndexOf('.');
     if (dotIndex < 0 || dotIndex == localFilePath.length - 1) {
-      return 'Offline';
+      return l10n.playerOffline;
     }
     final ext = localFilePath.substring(dotIndex + 1).toUpperCase();
-    return 'Offline • $ext';
+    return '${l10n.playerOffline} • $ext';
   }
 
   void _openQueueSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: LumaColors.surface,
@@ -84,11 +86,14 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                   child: Text(
-                    'Fila de Reprodução',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    l10n.playerQueueTitle,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const Divider(height: 1),
@@ -144,6 +149,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final track = ref.watch(currentTrackProvider);
     if (track == null) {
       return const SizedBox.shrink();
@@ -212,9 +218,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                   Expanded(
                     child: Column(
                       children: [
-                        const Text(
-                          'TOCANDO AGORA',
-                          style: TextStyle(
+                        Text(
+                          l10n.playerNowPlaying,
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 1.2,
@@ -223,8 +229,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                         ),
                         Text(
                           persisted.isDownloaded
-                              ? _offlineFormatLabel(persisted.localFilePath)
-                              : 'Streaming • HD',
+                              ? _offlineFormatLabel(
+                                  l10n,
+                                  persisted.localFilePath,
+                                )
+                              : l10n.playerStreamingHd,
                           style: TextStyle(
                             fontSize: 12,
                             color: persisted.isDownloaded
@@ -252,7 +261,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                 ? LumaColors.accent
                                 : LumaColors.textPrimary,
                           ),
-                          tooltip: 'Letras sincronizadas',
+                          tooltip: l10n.tooltipSyncedLyrics,
                           onPressed: () =>
                               setState(() => _showLyrics = !_showLyrics),
                         ),

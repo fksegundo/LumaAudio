@@ -1,0 +1,341 @@
+{
+  "@@locale": "en",
+  "appTitle": "LumaAudio",
+  "navHome": "Home",
+  "navSearch": "Search",
+  "navLibrary": "Library",
+  "navStats": "Stats",
+
+  "greetingMorning": "Good morning",
+  "greetingAfternoon": "Good afternoon",
+  "greetingEvening": "Good evening",
+
+  "actionImportSpotify": "Import from\nSpotify",
+  "actionCreateAi": "Create with\nAI",
+  "tooltipCreateAiPlaylist": "Create playlist with AI",
+  "tooltipImportSpotify": "Import from Spotify",
+  "tooltipRefreshRecommendations": "Refresh recommendations",
+  "tooltipSaveAsPlaylist": "Save as playlist",
+  "tooltipAbout": "About LumaAudio",
+  "tooltipNewPlaylist": "New Playlist",
+  "tooltipSyncedLyrics": "Synced lyrics",
+  "tooltipFollowRemove": "Remove from favorites",
+  "tooltipFavoriteAlbum": "Favorite album",
+  "tooltipAddToPlaylist": "Add to playlist",
+  "tooltipUpdateFromSpotify": "Sync from Spotify",
+  "tooltipDeletePlaylist": "Delete playlist",
+  "tooltipDownloadPlaylist": "Download entire playlist",
+  "tooltipShuffle": "Shuffle",
+
+  "homeYourPlaylists": "Your Playlists",
+  "homeArtists": "Artists",
+  "homeMadeForYou": "Made for you",
+  "homeAnalyzingProfile": "Analyzing your music taste...",
+  "homeRecommendationsUnavailable": "Recommendations unavailable right now.",
+  "homeDiscoverForYou": "Discover for you",
+  "homeAvailableOffline": "Available Offline",
+  "homeRecent": "Recent",
+  "homeAiRefreshError": "Could not refresh recommendations: {error}",
+  "@homeAiRefreshError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "homePlaylistSaved": "Playlist \"{name}\" saved to Library!",
+  "@homePlaylistSaved": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "homeTrackCount": "{count} tracks",
+  "@homeTrackCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "retry": "Retry",
+
+  "searchTitle": "Search",
+  "searchHint": "Songs, albums, artists...",
+  "searchTabSongs": "Songs",
+  "searchTabAlbums": "Albums",
+  "searchTabArtists": "Artists",
+  "searchEmpty": "Search for songs, albums, or artists",
+  "searchError": "Search error: {error}",
+  "@searchError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "searchAddToQueue": "Add to queue",
+  "searchAddedToQueue": "\"{title}\" added to queue",
+  "@searchAddedToQueue": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "searchToggleLike": "Like / Unlike",
+  "searchAddToPlaylist": "Add to playlist",
+  "searchGoToArtist": "Go to artist",
+  "searchAddToPlaylistTitle": "Add to Playlist",
+  "searchCreatePlaylistFirst": "Create a playlist in Library first.",
+  "searchAddedToPlaylist": "Added to \"{name}\"",
+  "@searchAddedToPlaylist": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+
+  "libraryTitle": "Your Library",
+  "libraryFilterAll": "All",
+  "libraryFilterPlaylists": "Playlists",
+  "libraryFilterAlbums": "Albums",
+  "libraryFilterArtists": "Artists",
+  "libraryFilterLiked": "Liked",
+  "libraryFilterOffline": "Offline",
+  "libraryWifiOnly": "Download on Wi-Fi only",
+  "libraryNewPlaylist": "New Playlist",
+  "libraryPlaylistNameHint": "Playlist name",
+  "cancel": "Cancel",
+  "create": "Create",
+  "libraryImportSpotifyTitle": "Import playlist from Spotify",
+  "libraryImportSpotifySubtitle": "Public link or CSV",
+  "libraryTracksCount": "{count} tracks",
+  "@libraryTracksCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "libraryNoFavAlbums": "No favorite albums yet.\nSearch for an album in the Search tab.",
+  "libraryFavAlbumsHeader": "Favorite Albums",
+  "libraryAlbumLabel": "Album",
+  "libraryNoFavArtists": "No favorite artists yet.\nSearch for an artist in the Search tab.",
+  "libraryFavArtistsHeader": "Favorite Artists",
+  "libraryArtistLabel": "Artist",
+  "libraryNoLikedTracks": "No liked tracks yet.",
+  "libraryNoOfflineTracks": "No tracks downloaded for offline playback.",
+  "libraryWaitingWifi": "Waiting for Wi-Fi ({count} queued)",
+  "@libraryWaitingWifi": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "libraryDownloadingTrack": "Downloading \"{title}\" • {percent}%",
+  "@libraryDownloadingTrack": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "percent": { "type": "int" }
+    }
+  },
+  "libraryQueuedDownloads": "{count} download(s) queued",
+  "@libraryQueuedDownloads": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "libraryFailedDownloads": "{count} download(s) failed",
+  "@libraryFailedDownloads": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "aboutDisclaimerTitle": "Non-affiliation disclaimer",
+  "aboutDisclaimerBody": "LumaAudio is an independent, open-source project. It is not affiliated with, endorsed by, or sponsored by YouTube, Google, or Spotify. All trademarks belong to their respective owners.",
+  "aboutLicenseTitle": "License",
+  "aboutLicenseBody": "Distributed under the GNU General Public License v3.0 (GPL-3.0).",
+
+  "playerNowPlaying": "NOW PLAYING",
+  "playerOffline": "Offline",
+  "playerStreamingHd": "Streaming • HD",
+  "playerQueueTitle": "Play Queue",
+
+  "lyricsLoading": "Fetching synced lyrics...",
+  "lyricsError": "Could not load lyrics right now.",
+  "lyricsUnavailable": "Lyrics not available for this track.",
+  "lyricsSyncedBadge": "SYNCED KARAOKE",
+  "lyricsTapToSeek": "Tap to seek",
+
+  "artistLoadError": "Error loading artist: {error}",
+  "@artistLoadError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "artistNotFound": "Artist not found.",
+  "artistFollow": "Follow",
+  "artistFollowing": "Following",
+  "artistPopular": "Popular",
+  "artistAlbumsAndSingles": "Albums & Singles",
+
+  "albumLoadError": "Error loading album: {error}",
+  "@albumLoadError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "albumNotFound": "Album not found.",
+  "albumAddToLibrary": "Add album to Library",
+  "albumSaveAsNewPlaylist": "Save as new playlist",
+  "albumSavedAsPlaylist": "Album saved as playlist \"{name}\"!",
+  "@albumSavedAsPlaylist": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "albumAddedToPlaylist": "Album added to \"{name}\"!",
+  "@albumAddedToPlaylist": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "albumTracksCount": "{count} tracks",
+  "@albumTracksCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "play": "Play",
+  "saveToLibrary": "Save to Library",
+
+  "playlistShuffle": "Shuffle",
+  "playlistEmpty": "This playlist is empty.",
+  "playlistSearchAnotherVersion": "Search another version",
+  "playlistReplaceVersion": "Replace track version",
+  "playlistRemoveTrack": "Remove from playlist",
+  "playlistQueuedOffline": "Playlist queued for offline download.",
+  "playlistSummary": "{total} tracks • {offline} offline",
+  "@playlistSummary": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "offline": { "type": "int" }
+    }
+  },
+  "playlistOriginSpotify": "Source: Spotify",
+  "playlistSynced": "Synced: +{added} new, {reused} kept.",
+  "@playlistSynced": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "reused": { "type": "int" }
+    }
+  },
+  "playlistSyncError": "Sync error: {error}",
+  "@playlistSyncError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "playlistRecTitle": "Recommended for this playlist",
+  "playlistRecSubtitle": "Smart suggestions based on your tracks",
+  "playlistRecRefresh": "Refresh",
+  "playlistRecUnavailable": "Suggestions unavailable right now. Tap Refresh.",
+  "playlistRecEmpty": "Tap Refresh to fetch new suggestions.",
+  "playlistRecAdded": "\"{title}\" added to playlist!",
+  "@playlistRecAdded": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "playlistRecError": "Error fetching suggestions: {error}",
+  "@playlistRecError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+
+  "statsTitle": "Stats",
+  "statsAllTime": "All time",
+  "statsAllChip": "All",
+  "statsLoadError": "Error loading stats: {error}",
+  "@statsLoadError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "statsEmptyAll": "No plays recorded yet",
+  "statsEmptyMonth": "No plays in {period}",
+  "@statsEmptyMonth": {
+    "placeholders": {
+      "period": { "type": "String" }
+    }
+  },
+  "statsEmptySubtitle": "Listen to your favorite music to track listening time, top artists, and most played songs.",
+  "statsTotalTime": "TOTAL LISTENING TIME",
+  "statsMonthTime": "MONTHLY LISTENING TIME",
+  "statsRecordedPlays": "{count} plays recorded",
+  "@statsRecordedPlays": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "statsKpiPlays": "Plays",
+  "statsKpiArtists": "Artists",
+  "statsKpiTracks": "Tracks",
+  "statsTopArtists": "Top artists",
+  "statsTopTracks": "Top tracks",
+  "statsWhenYouListen": "When you listen most",
+
+  "onboardingSkip": "Skip",
+  "onboardingNext": "Next",
+  "onboardingStart": "Get started",
+  "onboardingSlide1Title": "Your sound, without limits",
+  "onboardingSlide1Subtitle": "Discover songs, albums, and artists with background playback, Bluetooth controls, and synced karaoke lyrics.",
+  "onboardingSlide2Title": "Bring your Spotify playlists",
+  "onboardingSlide2Subtitle": "Paste a public link or import a CSV from Exportify / Soundiiz. Re-importing updates without duplicates.",
+  "onboardingSlide3Title": "Offline and made for you",
+  "onboardingSlide3Subtitle": "Download tracks and playlists with live progress and enjoy smart mixes tailored to your taste.",
+
+  "importTitle": "Import from Spotify",
+  "importSubtitle": "Re-importing the same link updates the playlist without duplicates.",
+  "importTabUrl": "Public Link",
+  "importTabCsv": "CSV File",
+  "importButton": "Import Playlist",
+  "importCsvNameHint": "Playlist name (optional)",
+  "importChooseCsv": "Choose CSV (Exportify / Soundiiz)",
+  "importEmptyUrlError": "Paste a public Spotify playlist link.",
+  "importFileReadError": "Could not read the selected file.",
+  "importCsvReadError": "Error reading CSV: {error}",
+  "@importCsvReadError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "importDone": "Done! +{added} added, {reused} reused",
+  "@importDone": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "reused": { "type": "int" }
+    }
+  },
+  "importToReview": "{count} to review",
+  "@importToReview": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "importOpenPlaylist": "Open \"{name}\"",
+  "@importOpenPlaylist": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+
+  "aiSheetTitle": "Create Playlist with AI",
+  "aiSheetSubtitle": "Builds a custom playlist based on your taste and history.",
+  "aiPresetWorkout": "Heavy workout",
+  "aiPresetFocus": "Focus & Study",
+  "aiPresetRoadTrip": "Road Trip",
+  "aiPresetNightChill": "Night chill",
+  "aiPresetIndie": "Indie discoveries",
+  "aiPresetParty": "Friday vibes",
+  "aiPromptHint": "e.g. 90s alternative rock for night drives...",
+  "aiPromptEmptyError": "Describe the mood or style of the playlist.",
+  "aiCreateError": "Could not create playlist: {error}",
+  "@aiCreateError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "aiCreating": "Creating playlist...",
+  "aiGenerate": "Generate Playlist"
+}

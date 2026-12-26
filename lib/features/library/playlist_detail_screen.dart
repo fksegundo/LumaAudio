@@ -8,6 +8,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../data/models/playlist.dart';
 import '../../data/models/track.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/track_tile.dart';
 
 class PlaylistDetailScreen extends ConsumerStatefulWidget {
@@ -33,8 +34,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       ref.invalidate(playlistAiSuggestionsProvider(widget.playlistId));
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao buscar sugestões IA: $e')),
+          SnackBar(content: Text(l10n.playlistRecError(e.toString()))),
         );
       }
     } finally {
@@ -53,10 +55,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           .importFromSpotifyUrl(sourceId);
       await for (final progress in stream) {
         if (progress.isDone && mounted) {
+          final l10n = AppLocalizations.of(context);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Sincronizado: +${progress.addedCount} novas, ${progress.reusedCount} mantidas.',
+                l10n.playlistSynced(progress.addedCount, progress.reusedCount),
               ),
             ),
           );
@@ -64,8 +67,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao sincronizar: $e')),
+          SnackBar(content: Text(l10n.playlistSyncError(e.toString()))),
         );
       }
     } finally {
@@ -74,6 +78,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   }
 
   Future<void> _showReplaceTrackSheet(TrackModel oldTrack) async {
+    final l10n = AppLocalizations.of(context);
     final searchClient = ref.read(ytmSearchClientProvider);
     final query = '${oldTrack.title} ${oldTrack.artist}';
     final controller = TextEditingController(text: query);
@@ -97,7 +102,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       child: TextField(
                         controller: controller,
                         decoration: InputDecoration(
-                          labelText: 'Buscar outra versão da faixa',
+                          labelText: l10n.playlistSearchAnotherVersion,
                           prefixIcon: const Icon(Icons.search_rounded),
                           suffixIcon: IconButton(
                             icon: const Icon(Icons.arrow_forward_rounded),
@@ -167,6 +172,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final playlist = ref.watch(playlistDetailProvider(widget.playlistId)).value;
     final tracks =
         ref.watch(playlistTracksProvider(widget.playlistId)).value ?? const [];
@@ -203,12 +209,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.sync_rounded),
-                  tooltip: 'Atualizar do Spotify',
+                  tooltip: l10n.tooltipUpdateFromSpotify,
                   onPressed: _syncing ? null : () => _syncSpotify(playlist),
                 ),
               IconButton(
                 icon: const Icon(Icons.delete_outline_rounded),
-                tooltip: 'Excluir playlist',
+                tooltip: l10n.tooltipDeletePlaylist,
                 onPressed: () async {
                   await ref
                       .read(libraryRepositoryProvider)
@@ -263,8 +269,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${tracks.length} músicas • $downloadedCount offline'
-                    '${playlist.isSpotify ? ' • Origem: Spotify' : ''}',
+                    '${l10n.playlistSummary(tracks.length, downloadedCount)}'
+                    '${playlist.isSpotify ? ' • ${l10n.playlistOriginSpotify}' : ''}',
                     style: const TextStyle(
                       color: LumaColors.textSecondary,
                       fontSize: 13,
@@ -280,7 +286,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                 .read(audioHandlerProvider)
                                 .playTracks(tracks, startIndex: 0),
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('Tocar'),
+                        label: Text(l10n.play),
                       ),
                       const SizedBox(width: 10),
                       OutlinedButton.icon(
@@ -294,7 +300,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                     .playTracks(shuffled, startIndex: 0);
                               },
                         icon: const Icon(Icons.shuffle_rounded, size: 18),
-                        label: const Text('Aleatório'),
+                        label: Text(l10n.playlistShuffle),
                       ),
                       const Spacer(),
                       IconButton(
@@ -307,7 +313,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                               : LumaColors.textPrimary,
                           size: 28,
                         ),
-                        tooltip: 'Baixar playlist inteira',
+                        tooltip: l10n.tooltipDownloadPlaylist,
                         onPressed: () async {
                           if (playlist.keepOffline) {
                             await ref
@@ -319,10 +325,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                 .downloadPlaylist(playlist.id);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Playlist adicionada à fila de downloads offline.',
-                                  ),
+                                SnackBar(
+                                  content: Text(l10n.playlistQueuedOffline),
                                 ),
                               );
                             }
@@ -336,12 +340,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             ),
           ),
           if (tracks.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
                 child: Text(
-                  'Esta playlist está vazia.',
-                  style: TextStyle(color: LumaColors.textSecondary),
+                  l10n.playlistEmpty,
+                  style: const TextStyle(color: LumaColors.textSecondary),
                 ),
               ),
             )
@@ -372,14 +376,14 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                 .removeTrackFromPlaylist(playlist.id, track.id);
                           }
                         },
-                        itemBuilder: (context) => const [
+                        itemBuilder: (context) => [
                           PopupMenuItem(
                             value: 'replace',
-                            child: Text('Trocar versão da faixa'),
+                            child: Text(l10n.playlistReplaceVersion),
                           ),
                           PopupMenuItem(
                             value: 'remove',
-                            child: Text('Remover da playlist'),
+                            child: Text(l10n.playlistRemoveTrack),
                           ),
                         ],
                       ),
@@ -401,20 +405,20 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     size: 18,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Recomendado para esta playlist',
-                          style: TextStyle(
+                          l10n.playlistRecTitle,
+                          style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
-                          'Sugestões inteligentes com base nas suas músicas',
-                          style: TextStyle(
+                          l10n.playlistRecSubtitle,
+                          style: const TextStyle(
                             color: LumaColors.textSecondary,
                             fontSize: 11.5,
                           ),
@@ -435,7 +439,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                             ),
                           )
                         : const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Atualizar'),
+                    label: Text(l10n.playlistRecRefresh),
                   ),
                 ],
               ),
@@ -457,7 +461,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Text(
-                  'Sugestões IA indisponíveis no momento. Toque em Atualizar.',
+                  l10n.playlistRecUnavailable,
                   style: const TextStyle(
                     color: LumaColors.textSecondary,
                     fontSize: 12.5,
@@ -470,12 +474,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               final filtered =
                   suggestions.where((s) => !existingIds.contains(s.id)).toList();
               if (filtered.isEmpty) {
-                return const SliverToBoxAdapter(
+                return SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Text(
-                      'Toque em Atualizar para buscar novas sugestões.',
-                      style: TextStyle(
+                      l10n.playlistRecEmpty,
+                      style: const TextStyle(
                         color: LumaColors.textSecondary,
                         fontSize: 12.5,
                       ),
@@ -505,7 +509,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                             color: LumaColors.accent,
                             size: 24,
                           ),
-                          tooltip: 'Adicionar à playlist',
+                          tooltip: l10n.tooltipAddToPlaylist,
                           onPressed: () async {
                             await ref
                                 .read(libraryRepositoryProvider)
@@ -514,7 +518,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    '"${suggested.title}" adicionada à playlist!',
+                                    l10n.playlistRecAdded(suggested.title),
                                   ),
                                 ),
                               );

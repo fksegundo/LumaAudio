@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 Future<void> showCreateAiPlaylistSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -23,15 +24,6 @@ class CreateAiPlaylistSheet extends ConsumerStatefulWidget {
 }
 
 class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
-  static const List<String> _presets = [
-    'Treino pesado',
-    'Foco & Estudo',
-    'Road Trip',
-    'Chill noturno',
-    'Descobertas indie',
-    'Sextou',
-  ];
-
   final TextEditingController _promptController = TextEditingController();
   bool _generating = false;
   String? _error;
@@ -43,9 +35,10 @@ class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
   }
 
   Future<void> _generate([String? preset]) async {
+    final l10n = AppLocalizations.of(context);
     final prompt = (preset ?? _promptController.text).trim();
     if (prompt.isEmpty) {
-      setState(() => _error = 'Descreva o clima ou estilo da playlist.');
+      setState(() => _error = l10n.aiPromptEmptyError);
       return;
     }
 
@@ -68,7 +61,7 @@ class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
       context.go('/library/playlist/$id');
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Não foi possível criar a playlist: $e');
+        setState(() => _error = l10n.aiCreateError(e.toString()));
       }
     } finally {
       if (mounted) {
@@ -79,7 +72,16 @@ class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final presets = [
+      l10n.aiPresetWorkout,
+      l10n.aiPresetFocus,
+      l10n.aiPresetRoadTrip,
+      l10n.aiPresetNightChill,
+      l10n.aiPresetIndie,
+      l10n.aiPresetParty,
+    ];
 
     return SafeArea(
       top: false,
@@ -100,26 +102,34 @@ class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            const Row(
+            Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: LumaColors.accent),
-                SizedBox(width: 8),
-                Text(
-                  'Criar Playlist com IA',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                const Icon(Icons.auto_awesome_rounded, color: LumaColors.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.aiSheetTitle,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Cria uma playlist sob medida a partir do seu gosto e histórico.',
-              style: TextStyle(color: LumaColors.textSecondary, fontSize: 12.5),
+            Text(
+              l10n.aiSheetSubtitle,
+              style: const TextStyle(
+                color: LumaColors.textSecondary,
+                fontSize: 12.5,
+              ),
             ),
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: _presets
+              children: presets
                   .map(
                     (preset) => ActionChip(
                       label: Text(preset),
@@ -134,9 +144,9 @@ class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
               enabled: !_generating,
               maxLines: 2,
               minLines: 1,
-              decoration: const InputDecoration(
-                hintText: 'Ex.: Rock nacional anos 90 para dirigir à noite...',
-                prefixIcon: Icon(Icons.edit_outlined),
+              decoration: InputDecoration(
+                hintText: l10n.aiPromptHint,
+                prefixIcon: const Icon(Icons.edit_outlined),
               ),
               onSubmitted: (_) => _generate(),
             ),
@@ -161,7 +171,7 @@ class _CreateAiPlaylistSheetState extends ConsumerState<CreateAiPlaylistSheet> {
                     )
                   : const Icon(Icons.auto_awesome_rounded),
               label: Text(
-                _generating ? 'Criando com IA...' : 'Gerar Playlist',
+                _generating ? l10n.aiCreating : l10n.aiGenerate,
               ),
             ),
           ],
