@@ -15,7 +15,7 @@
 
 LumaAudio is an independent, multi-platform Flutter music player for **Android, Linux, Windows, and macOS**. Stream in high quality, download for offline listening, import playlists from Spotify or YouTube, customize playlist covers, and build mixes locally without an AI account.
 
-Check [GitHub Releases](https://github.com/fksegundo/LumaAudio/releases/latest) for pre-built downloads and [the changelog](CHANGELOG.md) for everything new in **v2.0.0**. iOS requires a separate local build.
+Check [GitHub Releases](https://github.com/fksegundo/LumaAudio/releases/latest) for pre-built downloads and [the changelog](CHANGELOG.md) for everything new in **v2.1.0**. iOS requires a separate local build.
 
 ## Disclaimer
 

@@ -2,6 +2,23 @@
 
 All notable changes to **LumaAudio** are documented in this file.
 
+## [2.1.0] - 2026-12-26
+
+### Video Playback & Official Music Videos
+- Unified video and audio playback on a single playback clock (`VideoPlaybackAdapter` + `media_kit` on desktop, `video_player` on mobile) to eliminate A/V sync drift and stuttering.
+- Prioritized the highest available video resolution (up to 1080p+), pairing adaptive desktop video streams with the highest-bitrate audio track inside the same player.
+- Added automatic official music video lookup when opening video mode from YouTube Music audio/Art Tracks, allowing official clips to play alongside synchronized lyrics and translations.
+
+### Desktop Home & Navigation
+- Switched Home **Your Playlists** and **Artists** sections to horizontal scrolling strips with visible scrollbars, drag/wheel support, and expanded artist discovery.
+- Wrapped long artist names across multiple lines instead of truncating horizontally.
+- Guaranteed 3 filled mixes in **Made for You** with taller mix cards in fullscreen desktop mode.
+- Removed the redundant playlist list from the left sidebar and highlighted the currently playing playlist on the Home screen with an accent border and playback badge.
+- Added desktop video + lyrics and bilingual translation screenshots to the README and landing page.
+
+### Dependencies & Tooling
+- Updated GitHub Actions (`checkout` v7, `setup-java` v6, `upload-artifact` v7, `configure-pages` v6, `deploy-pages` v5), `cupertino_icons` 2.0.0, Gradle wrapper 9.9.4, Android Gradle Plugin 9.5.3, Kotlin Android 2.5.0, and `desugar_jdk_libs_nio` 2.1.5.
+
 ## [2.0.0] - 2026-12-26
 
 ### Listening and discovery
