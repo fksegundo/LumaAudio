@@ -9,19 +9,24 @@ import 'package:luma_audio/services/recommendation/local_recommendation_engine.d
 class _StubRelatedSearch implements MusicSearchClient {
   @override
   Future<List<TrackModel>> searchSongs(String query, {int limit = 15}) async {
-    return [
-      const TrackModel(
-        id: 'rel_1',
-        title: 'Doomsday',
-        artist: 'Architects',
-        durationMs: 248000,
-      ),
-      const TrackModel(
-        id: 'rel_2',
-        title: 'Throne',
-        artist: 'Bring Me The Horizon',
-        durationMs: 191000,
-      ),
+    final lower = query.toLowerCase();
+    final isBmth = lower.contains('bring me');
+    final artist = isBmth ? 'Bring Me The Horizon' : 'Architects';
+    final first = isBmth
+        ? const TrackModel(
+            id: 'rel_2',
+            title: 'Throne',
+            artist: 'Bring Me The Horizon',
+            durationMs: 191000,
+          )
+        : const TrackModel(
+            id: 'rel_1',
+            title: 'Doomsday',
+            artist: 'Architects',
+            durationMs: 248000,
+          );
+    final tracks = <TrackModel>[
+      first,
       const TrackModel(
         id: 'rel_disliked',
         title: 'Skipped Track',
@@ -29,6 +34,18 @@ class _StubRelatedSearch implements MusicSearchClient {
         durationMs: 200000,
       ),
     ];
+    final slug = isBmth ? 'bmth' : 'architects';
+    for (var i = tracks.length; i < limit; i++) {
+      tracks.add(
+        TrackModel(
+          id: '${slug}_related_$i',
+          title: '${isBmth ? 'BMTH' : 'Architects'} Song $i',
+          artist: artist,
+          durationMs: 200000,
+        ),
+      );
+    }
+    return tracks;
   }
 }
 
@@ -88,7 +105,7 @@ void main() {
 
     final home = await engine.buildHomeRecommendations();
     for (final mix in home.mixes) {
-      expect(mix.tracks.length, greaterThanOrEqualTo(4));
+      expect(mix.tracks.length, greaterThanOrEqualTo(30));
     }
     expect(home.discoverTracks, isNotEmpty);
 

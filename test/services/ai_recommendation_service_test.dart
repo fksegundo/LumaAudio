@@ -31,14 +31,16 @@ class _FakeSearch implements MusicSearchClient {
   @override
   Future<List<TrackModel>> searchSongs(String query, {int limit = 15}) async {
     final slug = query.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-    return [
-      TrackModel(
-        id: 'yt_$slug',
-        title: query.split(' ').take(2).join(' '),
+    final baseTitle = query.split(' ').take(2).join(' ');
+    return List.generate(
+      limit,
+      (index) => TrackModel(
+        id: 'yt_${slug}_$index',
+        title: index == 0 ? baseTitle : '$baseTitle ${index + 1}',
         artist: 'Artist',
         durationMs: 200000,
       ),
-    ];
+    );
   }
 }
 
@@ -111,7 +113,7 @@ void main() {
     final first = await service.getPersonalizedHome();
     expect(first.headline, 'Baseado no seu som');
     expect(first.mixes, hasLength(1));
-    expect(first.mixes.first.tracks, hasLength(2));
+    expect(first.mixes.first.tracks, hasLength(30));
     expect(first.discoverTracks, hasLength(1));
     expect(ai.calls, 1);
 
@@ -140,7 +142,7 @@ void main() {
 
     final playlist = await service.createCustomAiPlaylist(prompt: 'Foco');
     expect(playlist.name, 'Foco Total');
-    expect(playlist.trackCount, 2);
+    expect(playlist.trackCount, 30);
   });
 
   test('getPlaylistSuggestions excludes tracks already in playlist', () async {

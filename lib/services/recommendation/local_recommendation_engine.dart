@@ -160,20 +160,118 @@ class LocalRecommendationEngine {
     final profile = await computeTasteProfile(now: refTime);
     final allTracks = await _repository.getAllTracksSnapshot(limit: 500);
     final history = await _repository.getPlayHistoryWithTracks(limit: 500);
+    final rankedLibrary = rankCandidates(allTracks, profile);
 
-    final mixes = <AiMixModel>[];
+    const minimumMixTracks = 30;
+    final distinct = <AiMixModel>[];
+    final usedIds = <String>{};
+
+    Future<List<TrackModel>> expandToMinimum(
+      List<TrackModel> seedTracks, {
+      Set<String> fillerExcludeIds = const {},
+      bool useLibraryBackfill = true,
+    }) async {
+      final results = <TrackModel>[];
+      final seenIds = <String>{};
+      final seenTitles = <String>{};
+
+      bool addTrack(
+        TrackModel track, {
+        bool isSeed = false,
+      }) {
+        if (results.length >= minimumMixTracks) return false;
+        if (!isSeed && fillerExcludeIds.contains(track.id)) return false;
+        final normTitle = normalizeTrackTitle(track.title);
+        if (seenIds.contains(track.id) || seenTitles.contains(normTitle)) {
+          return false;
+        }
+        if ((profile.trackScores[track.id] ?? 0.0) <= -8.0) return false;
+        seenIds.add(track.id);
+        seenTitles.add(normTitle);
+        results.add(track);
+        return true;
+      }
+
+      for (final track in seedTracks) {
+        addTrack(track, isSeed: true);
+      }
+
+      if (results.length < minimumMixTracks && useLibraryBackfill) {
+        for (final track in rankedLibrary) {
+          addTrack(track);
+          if (results.length >= minimumMixTracks) break;
+        }
+      }
+
+      if (results.length < minimumMixTracks && fetchDiscoverOnline) {
+        final queries = <String>[];
+        final seenQueries = <String>{};
+
+        void addArtistQuery(String rawArtist) {
+          final primary = extractPrimaryArtist(rawArtist).trim();
+          final display = primary.isNotEmpty ? primary : rawArtist.trim();
+          final key = normalizeArtistName(display);
+          if (key.isEmpty || !seenQueries.add(key)) return;
+          queries.add(display);
+        }
+
+        for (final track in seedTracks) {
+          addArtistQuery(track.artist);
+        }
+        for (final artist in profile.topArtists) {
+          addArtistQuery(artist);
+        }
+
+        for (final query in queries.take(6)) {
+          if (results.length >= minimumMixTracks) break;
+          try {
+            final found = await _musicSearch.searchSongs(query, limit: 20);
+            for (final candidate in found) {
+              addTrack(candidate);
+              if (results.length >= minimumMixTracks) break;
+            }
+          } catch (_) {}
+        }
+      }
+
+      return results.take(minimumMixTracks).toList();
+    }
+
+    Future<void> addMix({
+      required String title,
+      required String subtitle,
+      required String mood,
+      required List<TrackModel> seedTracks,
+      bool useLibraryBackfill = true,
+    }) async {
+      if (seedTracks.isEmpty) return;
+      final expanded = await expandToMinimum(
+        seedTracks,
+        fillerExcludeIds: usedIds,
+        useLibraryBackfill: useLibraryBackfill,
+      );
+      if (expanded.length < minimumMixTracks) return;
+      final overlap = expanded.where((t) => usedIds.contains(t.id)).length;
+      if (overlap / expanded.length >= 0.5) return;
+      distinct.add(
+        AiMixModel(
+          title: title,
+          subtitle: subtitle,
+          mood: mood,
+          tracks: expanded,
+        ),
+      );
+      usedIds.addAll(expanded.map((t) => t.id));
+    }
 
     // 1. Daily Mix: highest-affinity tracks from the user's library.
-    final rankedLibrary = rankCandidates(allTracks, profile);
     if (rankedLibrary.isNotEmpty) {
       final topNames = profile.topArtists.take(3).join(', ');
-      mixes.add(
-        AiMixModel(
-          title: 'Daily Mix',
-          subtitle: topNames.isNotEmpty ? topNames : 'Top tracks for you',
-          mood: 'pop',
-          tracks: rankedLibrary.take(12).toList(),
-        ),
+      await addMix(
+        title: 'Daily Mix',
+        subtitle: topNames.isNotEmpty ? topNames : 'Top tracks for you',
+        mood: 'pop',
+        seedTracks: rankedLibrary.take(minimumMixTracks).toList(),
       );
     }
 
@@ -203,13 +301,11 @@ class LocalRecommendationEngine {
         DayTimeSlot.evening => 'rock',
         DayTimeSlot.night => 'chill',
       };
-      mixes.add(
-        AiMixModel(
-          title: slotTitle,
-          subtitle: 'Based on your listening rhythm',
-          mood: slotMood,
-          tracks: slotTracks.take(10).toList(),
-        ),
+      await addMix(
+        title: slotTitle,
+        subtitle: 'Based on your listening rhythm',
+        mood: slotMood,
+        seedTracks: slotTracks.take(minimumMixTracks).toList(),
       );
     }
 
@@ -223,17 +319,16 @@ class LocalRecommendationEngine {
         .where((t) =>
             !recentlyPlayedIds.contains(t.id) &&
             (t.isLiked || (profile.trackScores[t.id] ?? 0) >= 5.0))
-        .take(10)
+        .take(minimumMixTracks)
         .toList();
 
     if (forgotten.length >= 2) {
-      mixes.add(
-        AiMixModel(
-          title: 'Forgotten Gems',
-          subtitle: 'Favorites you haven\'t played lately',
-          mood: 'foco',
-          tracks: forgotten,
-        ),
+      await addMix(
+        title: 'Forgotten Gems',
+        subtitle: 'Favorites you haven\'t played lately',
+        mood: 'foco',
+        seedTracks: forgotten,
+        useLibraryBackfill: false,
       );
     }
 
@@ -262,18 +357,6 @@ class LocalRecommendationEngine {
       );
     }
 
-    // Drop mixes that are too small or mostly repeat an earlier mix, so we
-    // never show several buttons that lead to the same couple of songs.
-    final distinct = <AiMixModel>[];
-    final usedIds = <String>{};
-    for (final mix in mixes) {
-      if (mix.tracks.length < 4) continue;
-      final overlap = mix.tracks.where((t) => usedIds.contains(t.id)).length;
-      if (overlap / mix.tracks.length >= 0.5) continue;
-      distinct.add(mix);
-      usedIds.addAll(mix.tracks.map((t) => t.id));
-    }
-
     // Not enough listening data for library mixes: build a single mix from the
     // top artist(s) and similar songs.
     if (distinct.isEmpty && fetchDiscoverOnline && profile.topArtists.isNotEmpty) {
@@ -281,21 +364,18 @@ class LocalRecommendationEngine {
       final found = <TrackModel>[];
       for (final artist in artists) {
         try {
-          found.addAll(await _musicSearch.searchSongs(artist, limit: 12));
+          found.addAll(await _musicSearch.searchSongs(artist, limit: 20));
         } catch (_) {}
       }
       final seen = <String>{};
-      final tracks = found.where((t) => seen.add(t.id)).take(15).toList();
-      if (tracks.length >= 4) {
-        distinct.add(
-          AiMixModel(
-            title: 'Mix ${artists.first}',
-            subtitle: artists.join(', '),
-            mood: 'pop',
-            tracks: tracks,
-          ),
-        );
-      }
+      final tracks = found.where((t) => seen.add(t.id)).take(minimumMixTracks).toList();
+      await addMix(
+        title: 'Mix ${artists.first}',
+        subtitle: artists.join(', '),
+        mood: 'pop',
+        seedTracks: tracks,
+        useLibraryBackfill: false,
+      );
     }
 
     return LocalHomeRecommendations(

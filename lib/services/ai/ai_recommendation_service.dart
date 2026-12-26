@@ -9,9 +9,10 @@ import '../../data/sources/openrouter_client.dart';
 import '../../data/sources/ytm_innertube_client.dart';
 
 class AiRecommendationService {
-  static const String _homeCacheKey = 'home_feed';
+  static const String _homeCacheKey = 'home_feed_v2';
   static const Duration _homeCacheTtl = Duration(hours: 6);
   static const Duration _playlistCacheTtl = Duration(hours: 12);
+  static const int minimumPlaylistTracks = 30;
 
   final OpenRouterClient _openRouter;
   final MusicSearchClient _musicSearch;
@@ -114,7 +115,7 @@ Retorne EXATAMENTE este formato JSON:
   ]
 }
 Regras:
-- Crie exatamente 3 mixes com 4 músicas reais e conhecidas cada.
+- Crie exatamente 3 mixes com 12 músicas reais e conhecidas cada; elas serão a semente curada de mixes finais com pelo menos 30 faixas.
 - Crie exatamente 6 músicas reais em "discover".
 - Não invente músicas; use músicas que existem no YouTube Music.
 ''';
@@ -125,22 +126,27 @@ Regras:
     );
 
     final rawMixes = json['mixes'] as List? ?? const [];
-    final mixes = <AiMixModel>[];
-    for (final rawMix in rawMixes.take(3)) {
-      if (rawMix is! Map<String, dynamic>) continue;
-      final songs = rawMix['songs'] as List? ?? const [];
-      final resolved = await _resolveSuggestedSongs(songs, limit: 4);
-      if (resolved.isNotEmpty) {
-        mixes.add(
-          AiMixModel(
-            title: (rawMix['title'] as String? ?? 'Mix para você').trim(),
-            subtitle: (rawMix['subtitle'] as String? ?? '').trim(),
-            mood: (rawMix['mood'] as String? ?? 'pop').trim(),
-            tracks: resolved,
-          ),
+    final resolvedMixes = await Future.wait(
+      rawMixes.take(3).whereType<Map<String, dynamic>>().map((rawMix) async {
+        final songs = rawMix['songs'] as List? ?? const [];
+        final seedTracks = await _resolveSuggestedSongs(songs, limit: 12);
+        final title = (rawMix['title'] as String? ?? 'Mix para você').trim();
+        final mood = (rawMix['mood'] as String? ?? 'pop').trim();
+        final resolved = await _expandToMinimumTracks(
+          seedTracks,
+          minimum: minimumPlaylistTracks,
+          seedQueries: [title, mood],
         );
-      }
-    }
+        if (resolved.length < minimumPlaylistTracks) return null;
+        return AiMixModel(
+          title: title,
+          subtitle: (rawMix['subtitle'] as String? ?? '').trim(),
+          mood: mood,
+          tracks: resolved,
+        );
+      }),
+    );
+    final mixes = resolvedMixes.whereType<AiMixModel>().toList();
 
     final rawDiscover = json['discover'] as List? ?? const [];
     final discoverTracks = await _resolveSuggestedSongs(rawDiscover, limit: 6);
@@ -187,7 +193,7 @@ Retorne EXATAMENTE este JSON:
     {"title": "nome exato da música", "artist": "nome do artista"}
   ]
 }
-Regras: gere exatamente 10 músicas reais e conhecidas que combinem perfeitamente com o pedido.
+Regras: gere exatamente 15 músicas reais e conhecidas que combinem perfeitamente com o pedido; elas serão a semente curada de uma playlist final com pelo menos 30 faixas.
 ''';
 
     final json = await _openRouter.completeJson(
@@ -198,7 +204,15 @@ Regras: gere exatamente 10 músicas reais e conhecidas que combinem perfeitament
     final name = (json['name'] as String? ?? prompt).trim();
     final description = (json['description'] as String?)?.trim();
     final songs = json['songs'] as List? ?? const [];
-    final resolvedTracks = await _resolveSuggestedSongs(songs, limit: 10);
+    final seedTracks = await _resolveSuggestedSongs(songs, limit: 15);
+    final resolvedTracks = await _expandToMinimumTracks(
+      seedTracks,
+      minimum: minimumPlaylistTracks,
+      seedQueries: [prompt],
+    );
+    if (resolvedTracks.length < minimumPlaylistTracks) {
+      throw StateError('Could not find 30 valid songs for this playlist.');
+    }
 
     final playlist = await _repository.createLocalPlaylist(
       name: name.isEmpty ? 'Mix IA' : name,
@@ -300,6 +314,73 @@ Retorne EXATAMENTE este JSON:
     return resolved;
   }
 
+  Future<List<TrackModel>> _expandToMinimumTracks(
+    List<TrackModel> seedTracks, {
+    required int minimum,
+    List<String> seedQueries = const [],
+  }) async {
+    final results = <TrackModel>[];
+    final seenIds = <String>{};
+    final seenTitles = <String>{};
+
+    void addTrack(TrackModel track) {
+      if (results.length >= minimum) return;
+      if (!seenIds.add(track.id)) return;
+      final normTitle = normalizeTrackTitle(track.title);
+      if (seenTitles.contains(normTitle)) {
+        seenIds.remove(track.id);
+        return;
+      }
+      seenTitles.add(normTitle);
+      results.add(track);
+    }
+
+    for (final track in seedTracks) {
+      addTrack(track);
+    }
+    if (results.length >= minimum) {
+      return results.take(minimum).toList();
+    }
+
+    final artistCounts = <String, int>{};
+    final artistNames = <String, String>{};
+    for (final track in seedTracks) {
+      final primary = extractPrimaryArtist(track.artist).trim();
+      final display = primary.isNotEmpty ? primary : track.artist.trim();
+      final key = normalizeArtistName(display);
+      if (key.isEmpty) continue;
+      artistCounts[key] = (artistCounts[key] ?? 0) + 1;
+      artistNames.putIfAbsent(key, () => display);
+    }
+    final artistsByFrequency = artistCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    final queries = <String>[
+      for (final entry in artistsByFrequency) artistNames[entry.key] ?? entry.key,
+      ...seedQueries,
+    ];
+    final seenQueries = <String>{};
+    for (final query in queries) {
+      if (results.length >= minimum) break;
+      final normalizedQuery = query.trim().toLowerCase();
+      if (normalizedQuery.isEmpty || !seenQueries.add(normalizedQuery)) {
+        continue;
+      }
+      final List<TrackModel> found;
+      try {
+        found = await _musicSearch.searchSongs(query, limit: 20);
+      } catch (_) {
+        continue;
+      }
+      for (final candidate in found) {
+        addTrack(candidate);
+        if (results.length >= minimum) break;
+      }
+    }
+
+    return results.take(minimum).toList();
+  }
+
   Future<List<TrackModel>> _resolveSuggestedSongs(
     List<dynamic> rawSongs, {
     required int limit,
@@ -309,24 +390,32 @@ Retorne EXATAMENTE este JSON:
     final results = <TrackModel>[];
     final seenIds = <String>{...excludeIds};
     final seenTitles = <String>{...excludeNormTitles};
+    final pending = <Map<String, dynamic>>[];
 
     for (final entry in rawSongs) {
-      if (results.length >= limit) break;
       if (entry is! Map<String, dynamic>) continue;
       final suggestion = AiSongSuggestion.fromJson(entry);
       if (suggestion.title.isEmpty) continue;
-
       final normTitle = normalizeTrackTitle(suggestion.title);
       if (seenTitles.contains(normTitle)) continue;
+      seenTitles.add(normTitle);
+      pending.add(entry);
+    }
 
+    Future<TrackModel?> resolveOne(Map<String, dynamic> entry) async {
+      final suggestion = AiSongSuggestion.fromJson(entry);
       final query = '${suggestion.title} ${suggestion.artist}'.trim();
-      final candidates = await _musicSearch.searchSongs(query, limit: 6);
-      if (candidates.isEmpty) continue;
+      final List<TrackModel> candidates;
+      try {
+        candidates = await _musicSearch.searchSongs(query, limit: 6);
+      } catch (_) {
+        return null;
+      }
+      if (candidates.isEmpty) return null;
 
       TrackModel? picked;
       var bestScore = -1.0;
       for (final c in candidates) {
-        if (seenIds.contains(c.id)) continue;
         final score = computeMatchScore(
           sourceTitle: suggestion.title,
           sourceArtist: suggestion.artist,
@@ -340,9 +429,22 @@ Retorne EXATAMENTE este JSON:
           picked = c;
         }
       }
-      if (picked != null) {
-        seenIds.add(picked.id);
-        seenTitles.add(normTitle);
+      return picked;
+    }
+
+    const concurrency = 4;
+    for (var i = 0;
+        i < pending.length && results.length < limit;
+        i += concurrency) {
+      final end = i + concurrency > pending.length
+          ? pending.length
+          : i + concurrency;
+      final chunk = await Future.wait(
+        pending.sublist(i, end).map(resolveOne),
+      );
+      for (final picked in chunk) {
+        if (results.length >= limit) break;
+        if (picked == null || !seenIds.add(picked.id)) continue;
         seenTitles.add(normalizeTrackTitle(picked.title));
         results.add(picked);
       }
