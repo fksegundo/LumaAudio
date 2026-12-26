@@ -24,11 +24,23 @@ class EqualizerController {
 
   void _watchParameters(AndroidEqualizer eq) {
     unawaited(
-      eq.parameters.then((parameters) async {
-        if (_state.isClosed) return;
-        _parameters[eq] = parameters;
-        await refresh();
-      }),
+      eq.parameters
+          .then((parameters) async {
+            if (_state.isClosed) return;
+            _parameters[eq] = parameters;
+            await refresh();
+          })
+          .catchError((Object _) {
+            // Device audio HAL / just_audio failed to attach AndroidEqualizer.
+            markHardwareUnsupported();
+          }),
+    );
+  }
+
+  void markHardwareUnsupported() {
+    if (_state.isClosed || !_state.value.hardwareSupported) return;
+    _state.add(
+      _state.value.copyWith(enabled: false, hardwareSupported: false),
     );
   }
 
@@ -135,6 +147,7 @@ class EqualizerController {
     AndroidEqualizer? eq,
     AndroidLoudnessEnhancer? loudness,
   ) async {
+    if (!state.hardwareSupported) return;
     if (eq != null) {
       try {
         await eq.setEnabled(state.enabled);

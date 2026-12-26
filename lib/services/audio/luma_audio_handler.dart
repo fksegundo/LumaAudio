@@ -28,6 +28,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   late final BehaviorSubject<AudioPlayer> _foreground;
   AudioPlayer get _player => _foreground.value;
   AudioPlayer? _standby;
+  bool _androidAudioEffectsDisabled = false;
   AudioPlayer? _audioBeforeVideo;
   bool _alternateBeforeVideo = false;
   bool get isVideoPlaybackActive => _audioBeforeVideo != null;
@@ -332,7 +333,9 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   }
 
   AudioPlayer _newStandby() {
-    if (!Platform.isAndroid) return AudioPlayer();
+    if (!Platform.isAndroid || _androidAudioEffectsDisabled) {
+      return AudioPlayer();
+    }
     final eq = AndroidEqualizer();
     final gain = AndroidLoudnessEnhancer();
     equalizer.secondaryEq = eq;
@@ -340,6 +343,49 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     return AudioPlayer(
       audioPipeline: AudioPipeline(androidAudioEffects: [eq, gain]),
     );
+  }
+
+  bool _isAndroidAudioEffectError(Object error) {
+    final msg = error.toString();
+    return msg.contains('Equalizer') ||
+        msg.contains('getNumberOfBands') ||
+        msg.contains('LoudnessEnhancer') ||
+        msg.contains('AudioEffect');
+  }
+
+  Future<void> _fallbackWithoutAndroidAudioEffects() async {
+    if (_androidAudioEffectsDisabled || _audioBeforeVideo != null) return;
+    _androidAudioEffectsDisabled = true;
+    equalizer.markHardwareUnsupported();
+    _cancelMix();
+    final oldPrimary = _player;
+    final oldStandby = _standby;
+    _standby = null;
+    final clean = AudioPlayer();
+    _foreground.add(clean);
+    await clean.setVolume(_baseVolume);
+    await clean.setSpeed(currentSpeed);
+    unawaited(oldPrimary.dispose().catchError((Object _) {}));
+    if (oldStandby != null) {
+      unawaited(oldStandby.dispose().catchError((Object _) {}));
+    }
+  }
+
+  Future<void> _assignSourceWithEffectsFallback(
+    Future<void> Function() assign,
+  ) async {
+    try {
+      await assign();
+    } catch (error) {
+      if (Platform.isAndroid &&
+          !_androidAudioEffectsDisabled &&
+          _isAndroidAudioEffectError(error)) {
+        await _fallbackWithoutAndroidAudioEffects();
+        await assign();
+        return;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _prepareMix(int index) async {
@@ -899,7 +945,9 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
           _currentIndex.add(index);
           mediaItem.add(_toMediaItem(persisted));
           if (!startPlaying) await _player.pause();
-          await _player.setAudioSource(AudioSource.file(localPath));
+          await _assignSourceWithEffectsFallback(
+            () => _player.setAudioSource(AudioSource.file(localPath)),
+          );
           if (requestId != _playRequestId) return;
           _alternatePlayback.add(false);
           await equalizer.refresh();
@@ -950,7 +998,9 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
       mediaItem.add(_toMediaItem(persisted));
 
       if (!startPlaying) await _player.pause();
-      await _setStreamSource(stream.stream);
+      await _assignSourceWithEffectsFallback(
+        () => _setStreamSource(stream.stream),
+      );
       if (requestId != _playRequestId) return;
       _alternatePlayback.add(stream.alternate);
 
