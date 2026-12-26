@@ -262,8 +262,44 @@ class LocalRecommendationEngine {
       );
     }
 
+    // Drop mixes that are too small or mostly repeat an earlier mix, so we
+    // never show several buttons that lead to the same couple of songs.
+    final distinct = <AiMixModel>[];
+    final usedIds = <String>{};
+    for (final mix in mixes) {
+      if (mix.tracks.length < 4) continue;
+      final overlap = mix.tracks.where((t) => usedIds.contains(t.id)).length;
+      if (overlap / mix.tracks.length >= 0.5) continue;
+      distinct.add(mix);
+      usedIds.addAll(mix.tracks.map((t) => t.id));
+    }
+
+    // Not enough listening data for library mixes: build a single mix from the
+    // top artist(s) and similar songs.
+    if (distinct.isEmpty && fetchDiscoverOnline && profile.topArtists.isNotEmpty) {
+      final artists = profile.topArtists.take(2).toList();
+      final found = <TrackModel>[];
+      for (final artist in artists) {
+        try {
+          found.addAll(await _musicSearch.searchSongs(artist, limit: 12));
+        } catch (_) {}
+      }
+      final seen = <String>{};
+      final tracks = found.where((t) => seen.add(t.id)).take(15).toList();
+      if (tracks.length >= 4) {
+        distinct.add(
+          AiMixModel(
+            title: 'Mix ${artists.first}',
+            subtitle: artists.join(', '),
+            mood: 'pop',
+            tracks: tracks,
+          ),
+        );
+      }
+    }
+
     return LocalHomeRecommendations(
-      mixes: mixes,
+      mixes: distinct,
       discoverTracks: discover,
       forgottenGems: forgotten,
       timeSlot: slot,
@@ -303,5 +339,67 @@ class LocalRecommendationEngine {
     final excluded = <String>{seed.id, ...excludeIds};
     final ranked = rankCandidates(candidates, profile, excludeIds: excluded);
     return ranked.take(limit).toList();
+  }
+
+  /// Suggests songs for a playlist: popular songs of the artists in it,
+  /// interleaved across artists, skipping what the playlist already has.
+  Future<List<TrackModel>> getPlaylistSuggestions(
+    List<TrackModel> playlistTracks, {
+    int limit = 15,
+  }) async {
+    if (playlistTracks.isEmpty) return const [];
+    final counts = <String, int>{};
+    final names = <String, String>{};
+    for (final t in playlistTracks) {
+      final primary = extractPrimaryArtist(t.artist).trim();
+      final name = primary.isNotEmpty ? primary : t.artist.trim();
+      final key = normalizeArtistName(name);
+      if (key.isEmpty) continue;
+      counts[key] = (counts[key] ?? 0) + 1;
+      names.putIfAbsent(key, () => name);
+    }
+    final topKeys = (counts.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value)))
+        .take(4)
+        .map((e) => e.key)
+        .toList();
+
+    final existingIds = playlistTracks.map((t) => t.id).toSet();
+    final existingTitles =
+        playlistTracks.map((t) => normalizeTrackTitle(t.title)).toSet();
+    final lists = <List<TrackModel>>[];
+    for (final key in topKeys) {
+      try {
+        final found = await _musicSearch.searchSongs(names[key]!, limit: 12);
+        final fresh = found.where((t) {
+          if (existingIds.contains(t.id)) return false;
+          return !existingTitles.contains(normalizeTrackTitle(t.title));
+        }).toList();
+        // Prefer the artist's own songs; only fall back to other results
+        // (loosely related) when there are too few of them.
+        final own = fresh
+            .where((t) => normalizeArtistName(extractPrimaryArtist(t.artist)) == key)
+            .toList();
+        lists.add(
+          own.length >= 5
+              ? own
+              : [...own, ...fresh.where((t) => !own.contains(t))],
+        );
+      } catch (_) {}
+    }
+
+    final out = <TrackModel>[];
+    final seen = <String>{};
+    for (var i = 0; out.length < limit; i++) {
+      var any = false;
+      for (final list in lists) {
+        if (i < list.length) {
+          any = true;
+          if (seen.add(list[i].id)) out.add(list[i]);
+        }
+      }
+      if (!any) break;
+    }
+    return out.take(limit).toList();
   }
 }

@@ -5,6 +5,7 @@ import 'package:luma_audio/data/models/playlist_cover.dart';
 import 'package:luma_audio/data/repositories/library_repository.dart';
 
 void main() {
+  playlistNameSanitizeTests();
   test('fromNameSeed is deterministic and picks expressive keyword icons', () {
     final w1 = PlaylistCoverSpec.fromNameSeed('Workout Energy');
     final w2 = PlaylistCoverSpec.fromNameSeed('Workout Energy');
@@ -64,5 +65,14 @@ void main() {
     expect(updated!.coverUrl, PlaylistCoverSpec.mosaicUri);
 
     await db.close();
+  });
+}
+
+void playlistNameSanitizeTests() {
+  test('sanitizePlaylistName keeps emoji, drops lone surrogates and limits length', () {
+    expect(sanitizePlaylistName('  Rock 🎸🔥  '), 'Rock 🎸🔥');
+    expect(sanitizePlaylistName('a\u0000b\uD83Dc'), 'abc');
+    expect(sanitizePlaylistName('🎸' * 100).runes.length, 60);
+    expect(sanitizePlaylistName('   '), 'Playlist');
   });
 }

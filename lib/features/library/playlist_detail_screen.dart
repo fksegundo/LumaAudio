@@ -30,10 +30,14 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   Future<void> _refreshSuggestions() async {
     setState(() => _refreshingSuggestions = true);
     try {
-      await ref
-          .read(aiRecommendationServiceProvider)
-          .getPlaylistSuggestions(widget.playlistId, forceRefresh: true);
-      ref.invalidate(playlistAiSuggestionsProvider(widget.playlistId));
+      if (ref.read(aiConfiguredProvider)) {
+        await ref
+            .read(aiRecommendationServiceProvider)
+            .getPlaylistSuggestions(widget.playlistId, forceRefresh: true);
+        ref.invalidate(playlistAiSuggestionsProvider(widget.playlistId));
+      } else {
+        ref.invalidate(playlistLocalSuggestionsProvider(widget.playlistId));
+      }
     } catch (e) {
       if (mounted) {
         final l10n = AppLocalizations.of(context);
@@ -179,9 +183,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final tracks =
         ref.watch(playlistTracksProvider(widget.playlistId)).value ?? const [];
     final aiConfigured = ref.watch(aiConfiguredProvider);
+    final showSuggestions = aiConfigured || tracks.isNotEmpty;
     final suggestionsAsync = aiConfigured
         ? ref.watch(playlistAiSuggestionsProvider(widget.playlistId))
-        : const AsyncValue<List<TrackModel>>.data(const []);
+        : (tracks.isNotEmpty
+            ? ref.watch(playlistLocalSuggestionsProvider(widget.playlistId))
+            : const AsyncValue<List<TrackModel>>.data([]));
 
     if (playlist == null) {
       return Scaffold(
@@ -240,64 +247,47 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      LumaColors.accent.withValues(alpha: 0.35),
-                      LumaColors.background,
-                    ],
-                  ),
+              background: GestureDetector(
+                onTap: () => showEditPlaylistCoverModal(
+                  context,
+                  playlist: playlist,
+                  mosaicTrackUrls: tracks
+                      .map((t) => t.thumbnailUrl)
+                      .whereType<String>()
+                      .toList(),
                 ),
-                child: SafeArea(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 24),
-                      GestureDetector(
-                        onTap: () => showEditPlaylistCoverModal(
-                          context,
-                          playlist: playlist,
-                          mosaicTrackUrls: tracks
-                              .map((t) => t.thumbnailUrl)
-                              .whereType<String>()
-                              .toList(),
-                        ),
-                        child: Stack(
-                          children: [
-                            PlaylistCoverWidget(
-                              coverUrl: playlist.coverUrl,
-                              playlistName: playlist.name,
-                              mosaicTrackUrls: tracks
-                                  .map((t) => t.thumbnailUrl)
-                                  .whereType<String>()
-                                  .toList(),
-                              size: 132,
-                              radius: 12,
-                            ),
-                            Positioned(
-                              right: 6,
-                              bottom: 6,
-                              child: Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.65),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.edit_rounded,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: PlaylistCoverWidget(
+                        coverUrl: playlist.coverUrl,
+                        playlistName: playlist.name,
+                        mosaicTrackUrls: tracks
+                            .map((t) => t.thumbnailUrl)
+                            .whereType<String>()
+                            .toList(),
+                        size: 600,
+                        radius: 0,
+                      ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.0, 0.35, 1.0],
+                          colors: [
+                            Colors.black.withValues(alpha: 0.45),
+                            Colors.black.withValues(alpha: 0.18),
+                            LumaColors.background,
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -442,14 +432,16 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               ),
             ),
           // Spotify-style end-of-playlist AI recommendations (only when AI is configured)
-          if (aiConfigured) ...[
+          if (showSuggestions) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 28, 8, 6),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.auto_awesome_rounded,
+                  Icon(
+                    aiConfigured
+                        ? Icons.auto_awesome_rounded
+                        : Icons.lightbulb_outline_rounded,
                     color: LumaColors.accent,
                     size: 18,
                   ),
@@ -466,7 +458,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                           ),
                         ),
                         Text(
-                          l10n.playlistRecSubtitle,
+                          aiConfigured
+                              ? l10n.playlistRecSubtitle
+                              : l10n.playlistRecLocalSubtitle,
                           style: const TextStyle(
                             color: LumaColors.textSecondary,
                             fontSize: 11.5,
@@ -542,6 +536,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     final suggested = filtered[index];
                     return TrackTile(
                       track: suggested,
+                      showAddToPlaylist: false,
                       onTap: () => ref
                           .read(audioHandlerProvider)
                           .playTracks(filtered, startIndex: index),

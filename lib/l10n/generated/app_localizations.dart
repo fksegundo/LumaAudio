@@ -1734,6 +1734,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paste a Spotify or YouTube playlist link.'**
   String get importAnyUrlError;
+
+  /// No description provided for @addedToPlaylistNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to \"{playlist}\"'**
+  String addedToPlaylistNamed(String playlist);
+
+  /// No description provided for @playlistRecLocalSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local suggestions based on your tracks'**
+  String get playlistRecLocalSubtitle;
 }
 
 class _AppLocalizationsDelegate

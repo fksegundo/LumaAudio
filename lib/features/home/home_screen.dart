@@ -10,6 +10,7 @@ import '../../core/widgets/luma_brand.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../ai/create_ai_playlist_sheet.dart';
 import '../library/edit_playlist_cover_dialog.dart';
+import '../library/mix_detail_screen.dart';
 import '../library/playlist_action_sheet.dart';
 import '../shared/artist_navigation.dart';
 import '../shared/playlist_cover_widget.dart';
@@ -65,6 +66,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } finally {
       if (mounted) setState(() => _refreshingAi = false);
     }
+  }
+
+  void _openMix(AiMixModel mix) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MixDetailScreen(mix: mix)),
+    );
+  }
+
+  List<String?> _pickMixCovers(List<AiMixModel> mixes) {
+    final used = <String>{};
+    final covers = <String?>[];
+    for (final mix in mixes) {
+      String? chosen;
+      for (final t in mix.tracks) {
+        final url = t.thumbnailUrl;
+        if (url != null && url.isNotEmpty && used.add(url)) {
+          chosen = url;
+          break;
+        }
+      }
+      chosen ??= mix.tracks.isNotEmpty ? mix.tracks.first.thumbnailUrl : null;
+      covers.add(chosen);
+    }
+    return covers;
   }
 
   Future<void> _saveMixAsPlaylist(AiMixModel mix) async {
@@ -155,23 +180,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       );
     }
 
+    final feedValue = effectiveFeedAsync.value;
+    final showMadeForYou = effectiveFeedAsync.isLoading ||
+        effectiveFeedAsync.hasError ||
+        (feedValue != null &&
+            (feedValue.mixes.isNotEmpty ||
+                feedValue.discoverTracks.isNotEmpty));
     final isDesktop = MediaQuery.of(context).size.width >= 840;
     if (isDesktop) {
       final mixes = effectiveFeedAsync.value?.mixes ?? const <AiMixModel>[];
-      final usedMixCovers = <String>{};
-      final mixCovers = <String?>[];
-      for (final mix in mixes) {
-        String? chosen;
-        for (final t in mix.tracks) {
-          final url = t.thumbnailUrl;
-          if (url != null && url.isNotEmpty && usedMixCovers.add(url)) {
-            chosen = url;
-            break;
-          }
-        }
-        chosen ??= mix.tracks.isNotEmpty ? mix.tracks.first.thumbnailUrl : null;
-        mixCovers.add(chosen);
-      }
+      final mixCovers = _pickMixCovers(mixes);
       return Scaffold(
         body: ListView(
           padding: const EdgeInsets.fromLTRB(28, 10, 28, 16),
@@ -371,131 +389,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   scrollDirection: Axis.horizontal,
                   itemCount: mixes.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 14),
-                  itemBuilder: (context, index) {
-                    final mix = mixes[index];
-                    final colors = _moodColors(mix.mood);
-                    final cover = mixCovers[index];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        if (mix.tracks.isNotEmpty) {
-                          ref
-                              .read(audioHandlerProvider)
-                              .playTracks(mix.tracks, startIndex: 0);
-                        }
-                      },
-                      child: Container(
-                        width: 290,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.10),
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (cover != null && cover.isNotEmpty)
-                              TrackArtwork(
-                                url: cover,
-                                size: 290,
-                                radius: 0,
-                              )
-                            else
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: colors,
-                                  ),
-                                ),
-                              ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  stops: const [0.0, 0.45, 1.0],
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.18),
-                                    Colors.black.withValues(alpha: 0.45),
-                                    Colors.black.withValues(alpha: 0.86),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 10, 12, 11),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          mix.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 15.5,
-                                            color: Colors.white,
-                                            shadows: [
-                                              Shadow(
-                                                color: Colors.black87,
-                                                blurRadius: 8,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (mix.subtitle.isNotEmpty) ...[
-                                          const SizedBox(height: 1),
-                                          Text(
-                                            mix.subtitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.78),
-                                              fontSize: 11.5,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.24),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.25),
-                                      ),
-                                    ),
-                                    child: const Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                  itemBuilder: (context, index) => _MixCard(
+                    mix: mixes[index],
+                    cover: mixCovers[index],
+                    colors: _moodColors(mixes[index].mood),
+                    width: 290,
+                    onTap: () => _openMix(mixes[index]),
+                  ),
                 ),
               ),
             ],
@@ -722,6 +622,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
           // AI Personalized Home section
+          if (showMadeForYou)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 8, 6),
@@ -760,6 +661,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
+          if (showMadeForYou)
           effectiveFeedAsync.when(
             loading: () => SliverToBoxAdapter(
               child: Padding(
@@ -842,91 +744,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   if (feed.mixes.isNotEmpty)
                     SizedBox(
-                      height: 176,
+                      height: 160,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: feed.mixes.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 12),
-                        itemBuilder: (context, i) {
-                          final mix = feed.mixes[i];
-                          final colors = _moodColors(mix.mood);
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => ref
-                                .read(audioHandlerProvider)
-                                .playTracks(mix.tracks, startIndex: 0),
-                            child: Container(
-                              width: 160,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: colors,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      TrackArtwork(
-                                        url: mix.tracks.isNotEmpty
-                                            ? mix.tracks.first.thumbnailUrl
-                                            : null,
-                                        size: 56,
-                                        radius: 8,
-                                      ),
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 32,
-                                          minHeight: 32,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.bookmark_add_outlined,
-                                          size: 20,
-                                          color: Colors.white70,
-                                        ),
-                                        tooltip: l10n.tooltipSaveAsPlaylist,
-                                        onPressed: () =>
-                                            _saveMixAsPlaylist(mix),
-                                      ),
-                                    ],
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    mix.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    mix.subtitle.isNotEmpty
-                                        ? mix.subtitle
-                                        : l10n.homeTrackCount(mix.tracks.length),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+                        itemBuilder: (context, i) => _MixCard(
+                          mix: feed.mixes[i],
+                          cover: _pickMixCovers(feed.mixes)[i],
+                          colors: _moodColors(feed.mixes[i].mood),
+                          width: 160,
+                          compact: true,
+                          onTap: () => _openMix(feed.mixes[i]),
+                          onSave: () => _saveMixAsPlaylist(feed.mixes[i]),
+                        ),
                       ),
                     ),
                   if (feed.discoverTracks.isNotEmpty) ...[
@@ -1037,4 +869,137 @@ class _HomeArtistItem {
     required this.name,
     this.thumbnailUrl,
   });
+}
+
+/// Full-bleed cover card for a mix: the artwork fills the whole card.
+class _MixCard extends StatelessWidget {
+  final AiMixModel mix;
+  final String? cover;
+  final List<Color> colors;
+  final double width;
+  final bool compact;
+  final VoidCallback onTap;
+  final VoidCallback? onSave;
+
+  const _MixCard({
+    required this.mix,
+    required this.cover,
+    required this.colors,
+    required this.width,
+    required this.onTap,
+    this.compact = false,
+    this.onSave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final height = compact ? width : 86.0;
+    return InkWell(
+      borderRadius: BorderRadius.circular(compact ? 12 : 14),
+      onTap: onTap,
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(compact ? 12 : 14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (cover != null && cover!.isNotEmpty)
+              FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: TrackArtwork(url: cover, size: 600, radius: 0),
+              )
+            else
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: colors,
+                  ),
+                ),
+              ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.45, 1.0],
+                  colors: [
+                    Colors.black.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.40),
+                    Colors.black.withValues(alpha: 0.86),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (onSave != null)
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onSave,
+                        child: Tooltip(
+                          message: l10n.tooltipSaveAsPlaylist,
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.bookmark_add_outlined,
+                              size: 17,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  Text(
+                    mix.title,
+                    maxLines: compact ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: compact ? 14.5 : 15.5,
+                      height: 1.15,
+                      color: Colors.white,
+                      shadows: const [
+                        Shadow(color: Colors.black87, blurRadius: 8),
+                      ],
+                    ),
+                  ),
+                  if (mix.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      mix.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.78),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

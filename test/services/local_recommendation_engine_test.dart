@@ -87,8 +87,9 @@ void main() {
     expect(radio.first.artist, 'Architects');
 
     final home = await engine.buildHomeRecommendations();
-    expect(home.mixes, isNotEmpty);
-    expect(home.mixes.first.title, 'Daily Mix');
+    for (final mix in home.mixes) {
+      expect(mix.tracks.length, greaterThanOrEqualTo(4));
+    }
     expect(home.discoverTracks, isNotEmpty);
 
     await db.close();

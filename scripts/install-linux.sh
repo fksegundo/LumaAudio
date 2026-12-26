@@ -5,9 +5,10 @@ REPO="fksegundo/LumaAudio"
 INSTALL_DIR="${HOME}/.local/bin"
 APPIMAGE_PATH="${INSTALL_DIR}/LumaAudio.AppImage"
 ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
-ICON_PATH="${ICON_DIR}/luma_audio.svg"
+ICON_NAME="com.lumaaudio.luma_audio"
+ICON_PATH="${ICON_DIR}/${ICON_NAME}.svg"
 DESKTOP_DIR="${HOME}/.local/share/applications"
-DESKTOP_FILE="${DESKTOP_DIR}/luma_audio.desktop"
+DESKTOP_FILE="${DESKTOP_DIR}/${ICON_NAME}.desktop"
 
 echo "🎵 LumaAudio Linux Installer"
 echo "Fetching latest release from GitHub (${REPO})..."
@@ -42,7 +43,7 @@ Type=Application
 Name=LumaAudio
 Comment=Independent open-source music player
 Exec=${APPIMAGE_PATH} %U
-Icon=luma_audio
+Icon=${ICON_NAME}
 Categories=AudioVideo;Audio;Player;
 StartupWMClass=com.lumaaudio.luma_audio
 Terminal=false

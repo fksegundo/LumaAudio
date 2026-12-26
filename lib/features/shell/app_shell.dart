@@ -128,8 +128,10 @@ class AppShell extends ConsumerWidget {
                 () => handler.setVolume(handler.volume + 0.1),
             const SingleActivator(LogicalKeyboardKey.arrowDown, control: true):
                 () => handler.setVolume(handler.volume - 0.1),
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
-                _onTap(1),
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+              _onTap(1);
+              ref.read(searchFocusTickProvider.notifier).requestFocus();
+            },
           },
           child: Focus(
             autofocus: true,
@@ -152,6 +154,7 @@ class AppShell extends ConsumerWidget {
                           child: Column(
                             children: [
                               _DesktopTopBar(
+                                currentIndex: navigationShell.currentIndex,
                                 onOpenSearch: () => _onTap(1),
                               ),
                               Expanded(child: navigationShell),
@@ -172,15 +175,78 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-class _DesktopTopBar extends StatelessWidget {
+class _DesktopTopBar extends ConsumerStatefulWidget {
+  final int currentIndex;
   final VoidCallback onOpenSearch;
 
-  const _DesktopTopBar({required this.onOpenSearch});
+  const _DesktopTopBar({
+    required this.currentIndex,
+    required this.onOpenSearch,
+  });
+
+  @override
+  ConsumerState<_DesktopTopBar> createState() => _DesktopTopBarState();
+}
+
+class _DesktopTopBarState extends ConsumerState<_DesktopTopBar> {
+  late final TextEditingController _controller;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: ref.read(searchQueryProvider));
+    _focusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    ref.read(searchQueryProvider.notifier).setQuery(value);
+    if (widget.currentIndex != 1) {
+      widget.onOpenSearch();
+    }
+    setState(() {});
+  }
+
+  void _onSubmitted(String value) {
+    ref.read(searchQueryProvider.notifier).setQuery(value.trim());
+    if (widget.currentIndex != 1) {
+      widget.onOpenSearch();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final canPop = context.canPop();
+
+    ref.listen<int>(searchFocusTickProvider, (_, _) {
+      if (mounted) {
+        _focusNode.requestFocus();
+        _controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _controller.text.length,
+        );
+      }
+    });
+
+    ref.listen<String>(searchQueryProvider, (_, next) {
+      if (_controller.text != next) {
+        _controller.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+        setState(() {});
+      }
+    });
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -209,36 +275,79 @@ class _DesktopTopBar extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 540),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: onOpenSearch,
-                    child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: LumaColors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: LumaColors.divider),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    decoration: BoxDecoration(
+                      color: LumaColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: _focusNode.hasFocus
+                            ? LumaColors.accent.withValues(alpha: 0.7)
+                            : LumaColors.divider,
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.search_rounded,
-                            size: 17,
-                            color: LumaColors.textSecondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l10n.searchHint,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.search_rounded,
+                          size: 17,
+                          color: _focusNode.hasFocus
+                              ? LumaColors.accent
+                              : LumaColors.textSecondary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _focusNode,
+                            onChanged: _onChanged,
+                            onSubmitted: _onSubmitted,
+                            onTap: () {
+                              if (widget.currentIndex != 1) {
+                                widget.onOpenSearch();
+                              }
+                            },
+                            textInputAction: TextInputAction.search,
+                            style: const TextStyle(
+                              color: LumaColors.textPrimary,
+                              fontSize: 13.5,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: l10n.searchHint,
+                              hintStyle: const TextStyle(
                                 color: LumaColors.textSecondary,
                                 fontSize: 13.5,
                               ),
+                              isDense: true,
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
                             ),
                           ),
+                        ),
+                        if (_controller.text.isNotEmpty)
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 26,
+                              minHeight: 26,
+                            ),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: LumaColors.textSecondary,
+                            ),
+                            onPressed: () {
+                              _controller.clear();
+                              _onChanged('');
+                              _focusNode.requestFocus();
+                            },
+                          )
+                        else
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
@@ -257,8 +366,7 @@ class _DesktopTopBar extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ),

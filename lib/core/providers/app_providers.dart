@@ -215,6 +215,15 @@ final playlistAiSuggestionsProvider =
       .getPlaylistSuggestions(playlistId);
 });
 
+final playlistLocalSuggestionsProvider =
+    FutureProvider.family<List<TrackModel>, String>((ref, playlistId) async {
+  final tracks =
+      await ref.watch(libraryRepositoryProvider).getPlaylistTracks(playlistId);
+  return ref
+      .watch(localRecommendationEngineProvider)
+      .getPlaylistSuggestions(tracks);
+});
+
 final audioStreamResolverProvider = Provider<AudioStreamResolver>((ref) {
   final resolver = YtStreamResolver(
     poTokenBridge: ref.watch(poTokenBridgeProvider),
@@ -364,3 +373,23 @@ final radioModeProvider = StreamProvider<bool>((ref) {
 final equalizerStateProvider = StreamProvider<EqualizerState>((ref) {
   return ref.watch(audioHandlerProvider).equalizer.stateStream;
 });
+
+class SearchQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void setQuery(String value) => state = value;
+}
+
+final searchQueryProvider =
+    NotifierProvider<SearchQueryNotifier, String>(SearchQueryNotifier.new);
+
+class SearchFocusTickNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void requestFocus() => state++;
+}
+
+final searchFocusTickProvider =
+    NotifierProvider<SearchFocusTickNotifier, int>(SearchFocusTickNotifier.new);

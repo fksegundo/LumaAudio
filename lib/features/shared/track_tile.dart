@@ -7,6 +7,7 @@ import '../../core/theme/luma_theme.dart';
 import '../../core/utils/artwork_url.dart';
 import '../../data/models/track.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'add_to_playlist_sheet.dart';
 
 class TrackArtwork extends StatelessWidget {
   final String? url;
@@ -70,6 +71,7 @@ class TrackTile extends ConsumerWidget {
   final List<Widget>? extraActions;
   final bool showMatchBadge;
   final VoidCallback? onLowConfidenceTap;
+  final bool showAddToPlaylist;
 
   const TrackTile({
     super.key,
@@ -78,6 +80,7 @@ class TrackTile extends ConsumerWidget {
     this.extraActions,
     this.showMatchBadge = false,
     this.onLowConfidenceTap,
+    this.showAddToPlaylist = true,
   });
 
   @override
@@ -217,6 +220,19 @@ class TrackTile extends ConsumerWidget {
                   dm.downloadTrack(track);
                 }
               },
+            ),
+          if (showAddToPlaylist)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: const EdgeInsets.all(4),
+              icon: const Icon(
+                Icons.playlist_add_rounded,
+                color: LumaColors.textSecondary,
+                size: 22,
+              ),
+              tooltip: AppLocalizations.of(context).tooltipAddToPlaylist,
+              onPressed: () => showAddToPlaylistSheet(context, ref, track),
             ),
           ...?extraActions,
         ],

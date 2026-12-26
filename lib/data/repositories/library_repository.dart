@@ -318,7 +318,7 @@ class LibraryRepository {
     String? coverUrl,
   }) async {
     final id = _uuid.v4();
-    final trimmedName = name.trim();
+    final trimmedName = sanitizePlaylistName(name);
     final effectiveCover = (coverUrl != null && coverUrl.trim().isNotEmpty)
         ? coverUrl.trim()
         : PlaylistCoverSpec.fromNameSeed(trimmedName).toStorageUri();
@@ -993,4 +993,38 @@ class LibraryRepository {
       await addTrackToPlaylist(playlistId, tracks[i], position: currentLen + i);
     }
   }
+}
+
+/// Cleans a user-provided playlist name: drops control characters and lone
+/// UTF-16 surrogates (which crash text rendering), collapses whitespace and
+/// limits the length by characters (so emoji are never cut in half).
+String sanitizePlaylistName(String input, {int maxLength = 60}) {
+  final buffer = StringBuffer();
+  final units = input.codeUnits;
+  for (var i = 0; i < units.length; i++) {
+    final u = units[i];
+    if (u >= 0xD800 && u <= 0xDBFF) {
+      if (i + 1 < units.length &&
+          units[i + 1] >= 0xDC00 &&
+          units[i + 1] <= 0xDFFF) {
+        buffer.writeCharCode(
+          0x10000 + ((u - 0xD800) << 10) + (units[i + 1] - 0xDC00),
+        );
+        i++;
+      }
+      continue; // lone high surrogate
+    }
+    if (u >= 0xDC00 && u <= 0xDFFF) continue; // lone low surrogate
+    if (u < 0x20 || (u >= 0x7F && u < 0xA0) || u == 0x200B || u == 0xFEFF) {
+      if (u == 0x09 || u == 0x0A || u == 0x0D) buffer.write(' ');
+      continue;
+    }
+    buffer.writeCharCode(u);
+  }
+  var out = buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final runes = out.runes.toList();
+  if (runes.length > maxLength) {
+    out = String.fromCharCodes(runes.take(maxLength)).trim();
+  }
+  return out.isEmpty ? 'Playlist' : out;
 }

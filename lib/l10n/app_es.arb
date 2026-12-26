@@ -292,5 +292,8 @@
   "playlistSeedCoverHint": "Se genera una portada única según el nombre — editable en cualquier momento.",
   "importAnyUrlSubtitle": "Pega un enlace público de playlist de Spotify, YouTube o YouTube Music.",
   "importAnyUrlHint": "Enlace de playlist de Spotify o YouTube...",
-  "importAnyUrlError": "Pega un enlace de playlist de Spotify o YouTube."
+  "importAnyUrlError": "Pega un enlace de playlist de Spotify o YouTube.",
+  "addedToPlaylistNamed": "Añadida a \"{playlist}\"",
+  "@addedToPlaylistNamed": {"placeholders": {"playlist": {"type": "String"}}},
+  "playlistRecLocalSubtitle": "Sugerencias locales según tus canciones"
 }

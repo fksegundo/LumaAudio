@@ -29,7 +29,7 @@
       --line-strong: rgba(255, 255, 255, 0.16);
       --ink: #F5F7FB;
       --ink-muted: #9BA5B7;
-      --ink-dim: #667085;
+      --ink-dim: #9caabc;
       --cyan: #00E5FF;
       --cyan-soft: rgba(0, 229, 255, 0.12);
       --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -188,18 +188,20 @@
 
     /* Hero */
     .hero {
-      padding: 132px 0 88px;
+      padding-top: 72px;
+      overflow: hidden;
       position: relative;
       border-bottom: 1px solid var(--line);
       background:
-        radial-gradient(ellipse 60% 50% at 72% 28%, rgba(0, 229, 255, 0.09), transparent 68%),
+        radial-gradient(ellipse 48% 60% at 68% 42%, #06374b, transparent 68%),
         var(--bg);
     }
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 0.92fr 1.08fr;
-      gap: 52px;
+      grid-template-columns: 42% 55%;
+      gap: 3%;
+      padding-block: clamp(64px, 7vw, 106px);
       align-items: center;
     }
 
@@ -215,14 +217,13 @@
 
     .hero h1 {
       font-family: var(--font-display);
-      font-size: clamp(2.6rem, 5.2vw, 4.1rem);
+      font-size: clamp(2.6rem, 5.55vw, 4.6rem);
       font-weight: 800;
       line-height: 1.04;
       letter-spacing: -0.04em;
       margin-bottom: 18px;
     }
 
-    .hero h1 .accent { color: var(--cyan); }
 
     .hero-sub {
       color: var(--ink-muted);
@@ -297,8 +298,8 @@
     /* Multi-Device Hero Stage */
     .hero-stage {
       position: relative;
-      padding-bottom: 28px;
-      padding-right: 18px;
+      padding: 0 5% 8% 0;
+      isolation: isolate;
     }
 
     .stage-desktop {
@@ -329,7 +330,7 @@
       position: absolute;
       right: 0;
       bottom: 0;
-      width: 172px;
+      width: 26%;
       padding: 6px;
       border-radius: 26px;
       background: linear-gradient(155deg, #2D3546, #0E121A);
@@ -346,6 +347,61 @@
       width: 100%;
       border-radius: 20px;
     }
+
+    .hero-stage::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: -35% -75% -35% -32%;
+      mask-image: linear-gradient(to right, transparent 9%, black 17%);
+      background: url("assets/wave.svg") center / 100% 100% no-repeat,
+        radial-gradient(ellipse at 65% 48%, #46288199, transparent 54%);
+    }
+
+    .hero .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .7rem;
+    }
+
+    .hero .eyebrow::before {
+      content: "";
+      width: 26px;
+      height: 2px;
+      background: currentColor;
+    }
+
+    .hero h1 .accent {
+      background: linear-gradient(105deg, #41f5e2, #21c9ff 60%, #9b9aff);
+      background-clip: text;
+      color: transparent;
+    }
+
+    .platforms {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      gap: clamp(24px, 7vw, 110px);
+      padding-block: 26px;
+      border-top: 1px solid var(--line);
+    }
+
+    .platforms a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #bbc4d4;
+      font-weight: 600;
+    }
+
+    .platforms a:hover { color: var(--cyan); }
+    .platforms svg { width: 23px; height: 23px; }
+    .platforms svg:not([fill]) { fill: currentColor; }
+    .platforms svg { pointer-events: none; }
+    section { scroll-margin-top: 72px; }
+    .bento-card:nth-child(3n+2) .bento-icon { background: #272044; color: #bda5ff; }
+    .bento-card:nth-child(3n) .bento-icon { background: #10332e; color: #62edbc; }
 
     /* Sections */
     .section {
@@ -578,7 +634,7 @@
 
     .dl-body {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
       gap: 28px;
       align-items: start;
     }
@@ -612,8 +668,8 @@
       font-family: var(--font-mono);
       font-size: 0.82rem;
       color: var(--ink);
-      overflow-x: auto;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      white-space: normal;
       flex: 1;
       padding-bottom: 2px;
     }
@@ -652,8 +708,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 50px;
-      padding: 0 18px;
+      min-height: 50px;
+      gap: 12px;
+      padding: 12px 16px;
+      overflow-wrap: anywhere;
       border-radius: 12px;
       background: var(--card);
       border: 1px solid var(--line-strong);
@@ -677,6 +735,7 @@
     .dl-row-btn.primary:hover { filter: brightness(1.06); }
 
     .dl-size {
+      white-space: nowrap;
       font-family: var(--font-mono);
       font-size: 0.78rem;
       opacity: 0.78;
@@ -832,13 +891,35 @@
       .dl-body { grid-template-columns: 1fr; }
       .bento-grid { grid-template-columns: repeat(2, 1fr); }
       .nav-links { display: none; }
-      .stage-mobile { width: 132px; }
+      .hero-grid { text-align: center; gap: 50px; }
+      .hero-sub { margin-inline: auto; }
+      .hero .eyebrow, .hero-ctas, .hero-meta { justify-content: center; }
+      .hero .eyebrow::before { display: none; }
+      .hero-stage { width: min(100%, 620px); margin: auto; }
     }
 
     @media (max-width: 640px) {
       .bento-grid { grid-template-columns: 1fr; }
-      .dl-card, .tour-shell { padding: 22px; }
-      .stage-mobile { display: none; }
+      .dl-card, .tour-shell { padding: 18px; }
+      .dl-top .tabs { display: grid; width: 100%; grid-template-columns: repeat(2, 1fr); }
+      .dl-body { gap: 18px; }
+      .dl-row-btn { padding-inline: 12px; }
+      .cmd-row { flex-direction: column; align-items: stretch; }
+      .cmd-code { flex: auto; }
+      .dl-footer { overflow-wrap: anywhere; }
+      .container { padding-inline: 18px; }
+      .hero-grid { padding-block: 40px; gap: 34px; }
+      .hero-ctas { gap: 8px; }
+      .hero-ctas a { padding-inline: 12px; font-size: .86rem; }
+      .hero-meta { font-size: .69rem; gap: 8px; }
+      .stage-mobile { padding: 3px; border-radius: 14px; }
+      .stage-mobile img { border-radius: 11px; }
+      .platforms { justify-content: space-around; gap: 6px; padding-block: 18px; }
+      .platforms a { flex-direction: column; gap: 4px; font-size: .78rem; }
+      .nav-inner, .nav-actions { gap: 6px; }
+      .brand { font-size: 1rem; gap: 6px; }
+      .nav .pill-btn { padding-inline: 9px; }
+      .section { padding-block: 52px; }
     }
   </style>
 </head>
@@ -883,14 +964,12 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow" data-i18n="heroEyebrow">OPEN SOURCE · ANDROID · LINUX · WINDOWS · MACOS</div>
+          <div class="eyebrow" data-i18n="heroEyebrow">Open source music player</div>
           <h1>
             <span data-i18n="heroLine1">Your music,</span><br />
             <span class="accent" data-i18n="heroLine2">your way.</span>
           </h1>
-          <p class="hero-sub" data-i18n="heroSubtitle">
-            Stream, play local FLAC/MP3 files, translate synced karaoke lyrics on-device, and keep your playlists in sync across Desktop and Mobile.
-          </p>
+          <p class="hero-sub" data-i18n="heroSubtitle">Stream music and play your local files in one place. Bring your playlists and discover new mixes built from your listening history.</p>
           <div class="hero-ctas">
             <a href="#download" class="btn-primary">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -898,14 +977,14 @@
               </svg>
               <span data-i18n="ctaDownload">Download</span>
             </a>
-            <a href="https://github.com/fksegundo/LumaAudio" target="_blank" rel="noopener" class="btn-ghost">
-              <span data-i18n="ctaSource">View source</span>
-              <span aria-hidden="true">↗</span>
+            <a href="#interface" class="btn-ghost">
+              <span data-i18n="ctaSource">Explore the app</span>
+              <span aria-hidden="true">↓</span>
             </a>
           </div>
           <div class="hero-meta">
             <span id="version-badge">v2.0.0 · GPL-3.0</span>
-            <span data-i18n="heroMetaLocal">100% local by default · No account</span>
+            <span data-i18n="heroMetaLocal">No account required</span>
           </div>
         </div>
 
@@ -918,6 +997,12 @@
           </button>
         </div>
       </div>
+      <div class="platforms container">
+        <a href="#download" onclick="selectDlTab('android')"><svg viewBox="0 0 24 24"><path d="M1 18a11 11 0 0 1 22 0H1"/><path stroke="currentColor" stroke-width="1.4" d="M7 10 4 5m13 5 3-5"/><circle cx="7" cy="14" r="1.2" fill="black"/><circle cx="17" cy="14" r="1.2" fill="black"/></svg>Android</a>
+        <a href="#download" onclick="selectDlTab('windows')"><svg viewBox="0 0 24 24"><path d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></svg>Windows</a>
+        <a href="#download" onclick="selectDlTab('macos')"><svg viewBox="0 0 24 24"><path d="M17 1q0 5-5 5 0-4 5-5M21 9q-5 4 0 8c-4 9-6 4-9 4s-5 5-9-5C1 9 6 5 10 7q2 1 4 0 4-2 7 2"/></svg>macOS</a>
+        <a href="#download" onclick="selectDlTab('linux')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="22" height="18" rx="3"/><path d="m5 8 4 4-4 4m6 0h7"/></svg>Linux</a>
+      </div>
     </section>
 
     <!-- Core Capabilities Bento -->
@@ -926,58 +1011,58 @@
         <div class="section-head">
           <div>
             <span class="eyebrow" data-i18n="featKicker">Capabilities</span>
-            <h2 data-i18n="featTitle">Engineered for people who actually care about their library.</h2>
+            <h2 data-i18n="featTitle">Make your library your own</h2>
           </div>
-          <p class="section-sub" data-i18n="featSub">No subscriptions, no lock-in, no tracking backend. Everything runs natively on your phone and desktop.</p>
+          <p class="section-sub" data-i18n="featSub">Import public Spotify or YouTube playlists by link, or open a CSV. Keep the original order in sync or make an independent copy.</p>
         </div>
 
         <div class="bento-grid">
           <article class="bento-card">
             <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
             </div>
-            <h3 data-i18n="f1Title">Synced karaoke &amp; local translation</h3>
-            <p data-i18n="f1Sub">Time-synced lyrics from LRCLIB with tap-to-seek and automatic on-device translation displayed right below each verse.</p>
-          </article>
-
-          <article class="bento-card">
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
-            </div>
-            <h3 data-i18n="f2Title">5-band EQ, crossfade &amp; sleep timer</h3>
-            <p data-i18n="f2Sub">8 presets, custom band gains, loudness boost, smooth crossfade between tracks, playback speed, and sleep timer with fade-out.</p>
+            <h3 data-i18n="f4Title">From mix to playlist</h3>
+            <p data-i18n="f4Sub">Your device uses favorites and listening history to build mixes. Open a mix, browse the tracks and save it as a playlist.</p>
           </article>
 
           <article class="bento-card">
             <div class="bento-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
             </div>
-            <h3 data-i18n="f3Title">Custom &amp; seeded playlist covers</h3>
-            <p data-i18n="f3Sub">Auto-generated procedural covers seeded by playlist name, 4-album 2×2 mosaics, or your own local images — 100% offline.</p>
-          </article>
-
-          <article class="bento-card">
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
-            </div>
-            <h3 data-i18n="f4Title">100% local mixes &amp; Infinite Radio</h3>
-            <p data-i18n="f4Sub">On-device taste affinity engine builds Daily Mixes, Time-of-Day mixes, Wrapped stats, and Infinite Radio without any LLM.</p>
+            <h3 data-i18n="f3Title">Playlist artwork</h3>
+            <p data-i18n="f3Sub">Generate a cover from the playlist name, combine four album covers or choose your own image.</p>
           </article>
 
           <article class="bento-card">
             <div class="bento-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </div>
-            <h3 data-i18n="f5Title">Resumable offline &amp; local audio</h3>
-            <p data-i18n="f5Sub">Verified resumable downloads, local .mp3/.flac/.opus import, and ordered Spotify link/CSV sync (copy or mirror).</p>
+            <h3 data-i18n="f5Title">Offline listening</h3>
+            <p data-i18n="f5Sub">Play local FLAC, MP3 and Opus files. Resume interrupted downloads and choose Wi-Fi only to save mobile data.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+            </div>
+            <h3 data-i18n="f1Title">Bilingual karaoke</h3>
+            <p data-i18n="f1Sub">Follow synced lyrics line by line. Load a translated LRC file or translate on your phone after downloading the language.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+            </div>
+            <h3 data-i18n="f2Title">Playback controls</h3>
+            <p data-i18n="f2Sub">Adjust speed from 0.5× to 2× and blend tracks with up to 12 seconds of crossfade. Tune the EQ on supported Android devices.</p>
           </article>
 
           <article class="bento-card">
             <div class="bento-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             </div>
-            <h3 data-i18n="f6Title">Portable JSON &amp; opt-in privacy</h3>
-            <p data-i18n="f6Sub">Move playlists, likes, and listening history between PC and phone via JSON. Optional OpenRouter AI is strictly off by default.</p>
+            <h3 data-i18n="f6Title">Library backup</h3>
+            <p data-i18n="f6Sub">Export playlists, favorites and up to 2,000 recent plays as JSON. Restore them on another device and copy audio files separately.</p>
           </article>
         </div>
       </div>
@@ -989,10 +1074,10 @@
         <div class="section-head">
           <div>
             <span class="eyebrow" data-i18n="intKicker">Interface</span>
-            <h2 data-i18n="intTitle">One library, native on Desktop &amp; Mobile.</h2>
+            <h2 data-i18n="intTitle">Explore the player</h2>
           </div>
           <div class="tabs" role="tablist" aria-label="Platform tour">
-            <button class="tab-btn active" data-tour-platform="desktop" role="tab" aria-selected="true" data-i18n="tabDesktop">Desktop (Linux &amp; Windows)</button>
+            <button class="tab-btn active" data-tour-platform="desktop" role="tab" aria-selected="true" data-i18n="tabDesktop">Desktop</button>
             <button class="tab-btn" data-tour-platform="mobile" role="tab" aria-selected="false" data-i18n="tabMobile">Mobile (Android)</button>
           </div>
         </div>
@@ -1003,7 +1088,7 @@
             <div class="tour-copy">
               <span class="eyebrow">LINUX · WINDOWS</span>
               <h3 data-i18n="desktopTitle">Integrated frameless desktop player</h3>
-              <p data-i18n="desktopSub">Designed for large screens with a responsive playlist sidebar, persistent playback bar, and native libmpv audio.</p>
+              <p data-i18n="desktopSub">A sidebar keeps your library in reach on Linux, Windows and macOS. The player stays visible as you browse.</p>
               <div class="tour-list">
                 <div class="tour-spec">
                   <strong data-i18n="ds1Title">Frameless integrated titlebar</strong>
@@ -1040,10 +1125,6 @@
               </div>
               <h3 id="mt-title" data-i18n="mt0Title">Full Player, Video &amp; Queue</h3>
               <p id="mt-desc" data-i18n="mt0Desc">Dynamic artwork colors, optional track video toggle, drag-to-reorder queue, speed control, sleep timer, and Infinite Radio.</p>
-              <button class="btn-ghost" type="button" onclick="openLightbox(mobileTour[activeMobileIdx].lbIdx)">
-                <span data-i18n="tourInspect">Inspect full capture</span>
-                <span aria-hidden="true">↗</span>
-              </button>
             </div>
             <div class="phone-stage">
               <div class="phone-frame" onclick="openLightbox(mobileTour[activeMobileIdx].lbIdx)" role="button" tabindex="0" aria-label="Zoom mobile screenshot">
@@ -1061,19 +1142,39 @@
         <div class="dl-card">
           <div class="dl-top">
             <div>
-              <span class="eyebrow" id="dl-version-pill">LATEST RELEASE</span>
+              <span class="eyebrow" id="dl-version-pill"></span><span class="eyebrow" data-i18n="dlLatest">Latest release</span>
               <h2 data-i18n="dlTitle">Download LumaAudio</h2>
             </div>
             <div class="tabs" role="tablist" aria-label="Download platform">
-              <button class="tab-btn active" data-dl-tab="linux" role="tab" aria-selected="true">Linux</button>
+              <button class="tab-btn active" data-dl-tab="android" role="tab" aria-selected="true">Android</button>
+              <button class="tab-btn" data-dl-tab="linux" role="tab" aria-selected="false">Linux</button>
               <button class="tab-btn" data-dl-tab="windows" role="tab" aria-selected="false">Windows</button>
               <button class="tab-btn" data-dl-tab="macos" role="tab" aria-selected="false">macOS</button>
-              <button class="tab-btn" data-dl-tab="android" role="tab" aria-selected="false">Android</button>
+            </div>
+          </div>
+
+          <!-- Android Downloads -->
+          <div class="panel" id="dl-panel-android">
+            <div class="dl-body">
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.25rem;margin-bottom:8px;" data-i18n="andTitle">Android APK</h3>
+                <p style="color:var(--ink-muted);font-size:0.93rem;" data-i18n="andDesc">Choose the universal APK if you are unsure. The smaller ARM64 download is for phones with a 64-bit ARM processor.</p>
+              </div>
+              <div class="dl-links">
+                <a id="dl-universal" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="dl-row-btn primary">
+                  <span data-i18n="dlUniversal">Universal APK</span>
+                  <span class="dl-size" id="dl-universal-size">↓</span>
+                </a>
+                <a id="dl-arm64" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="dl-row-btn">
+                  <span data-i18n="dlArm64">ARM64 APK</span>
+                  <span class="dl-size" id="dl-arm64-size">↓</span>
+                </a>
+              </div>
             </div>
           </div>
 
           <!-- Linux Downloads -->
-          <div class="panel" id="dl-panel-linux">
+          <div class="panel" id="dl-panel-linux" hidden>
             <div class="dl-body">
               <div>
                 <div class="cmd-box">
@@ -1144,29 +1245,9 @@
             </div>
           </div>
 
-          <!-- Android Downloads -->
-          <div class="panel" id="dl-panel-android" hidden>
-            <div class="dl-body">
-              <div>
-                <h3 style="font-family:var(--font-display);font-size:1.25rem;margin-bottom:8px;" data-i18n="andTitle">Android APK</h3>
-                <p style="color:var(--ink-muted);font-size:0.93rem;" data-i18n="andDesc">Signed production APKs built transparently by GitHub Actions. Includes 5-band hardware EQ, on-device lyrics translation, track video, and Android Auto support.</p>
-              </div>
-              <div class="dl-links">
-                <a id="dl-universal" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="dl-row-btn primary">
-                  <span data-i18n="dlUniversal">Universal APK</span>
-                  <span class="dl-size" id="dl-universal-size">↓</span>
-                </a>
-                <a id="dl-arm64" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="dl-row-btn">
-                  <span data-i18n="dlArm64">arm64-v8a APK (Smaller)</span>
-                  <span class="dl-size" id="dl-arm64-size">↓</span>
-                </a>
-              </div>
-            </div>
-          </div>
-
           <div class="dl-footer">
             <span data-i18n="dlVerify">Every release includes verifiable SHA-256 checksums built by GitHub Actions.</span>
-            <div style="display:flex;gap:18px;">
+            <div style="display:flex;flex-wrap:wrap;gap:12px 18px;">
               <a id="dl-sums" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener">SHA256SUMS.txt</a>
               <a href="https://github.com/fksegundo/LumaAudio/releases" target="_blank" rel="noopener" data-i18n="dlAllReleases">All Releases ↗</a>
             </div>
@@ -1192,11 +1273,11 @@
           </details>
           <details>
             <summary data-i18n="q2">How do I move my library between Desktop and Mobile?</summary>
-            <p data-i18n="a2">Use Settings → Export library (.json) on one device and Import backup (.json) on the other. Playlists, likes, favorites, and history merge cleanly.</p>
+            <p data-i18n="a2">In Settings, export the library as JSON. Transfer the file and import the backup on the other device. Copy audio files separately.</p>
           </details>
           <details>
             <summary data-i18n="q3">How does LumaAudio handle privacy and AI features?</summary>
-            <p data-i18n="a3">Daily Mixes, Infinite Radio, and Wrapped stats are computed 100% locally. Optional OpenRouter AI is disabled by default (opt-in) and uses your own API key.</p>
+            <p data-i18n="a3">Mixes and stats are calculated on your device. Radio can search the online catalog. OpenRouter is off by default and requires your own API key.</p>
           </details>
           <details>
             <summary data-i18n="q4">Which languages are supported?</summary>
@@ -1243,34 +1324,34 @@
         navInterface: "Desktop & Mobile",
         navDownload: "Download",
         navFaq: "FAQ",
-        heroEyebrow: "OPEN SOURCE · ANDROID · LINUX · WINDOWS · MACOS",
+        heroEyebrow: "Open source music player",
         heroLine1: "Your music,",
         heroLine2: "your way.",
-        heroSubtitle: "Stream, play local FLAC/MP3 files, translate synced karaoke lyrics on-device, and keep your playlists in sync across Desktop and Mobile.",
+        heroSubtitle: "Stream music and play your local files in one place. Bring your playlists and discover new mixes built from your listening history.",
         ctaDownload: "Download",
-        ctaSource: "View source",
-        heroMetaLocal: "100% local by default · No account",
+        ctaSource: "Explore the app",
+        heroMetaLocal: "No account required",
         featKicker: "Capabilities",
-        featTitle: "Engineered for people who actually care about their library.",
-        featSub: "No subscriptions, no lock-in, no tracking backend. Everything runs natively on your phone and desktop.",
-        f1Title: "Synced karaoke & local translation",
-        f1Sub: "Time-synced lyrics from LRCLIB with tap-to-seek and automatic on-device translation displayed right below each verse.",
-        f2Title: "5-band EQ, crossfade & sleep timer",
-        f2Sub: "8 presets, custom band gains, loudness boost, smooth crossfade between tracks, playback speed, and sleep timer with fade-out.",
-        f3Title: "Custom & seeded playlist covers",
-        f3Sub: "Auto-generated procedural covers seeded by playlist name, 4-album 2×2 mosaics, or your own local images — 100% offline.",
-        f4Title: "100% local mixes & Infinite Radio",
-        f4Sub: "On-device taste affinity engine builds Daily Mixes, Time-of-Day mixes, Wrapped stats, and Infinite Radio without any LLM.",
-        f5Title: "Resumable offline & local audio",
-        f5Sub: "Verified resumable downloads, local .mp3/.flac/.opus import, and ordered Spotify link/CSV sync (copy or mirror).",
-        f6Title: "Portable JSON & opt-in privacy",
-        f6Sub: "Move playlists, likes, and listening history between PC and phone via JSON. Optional OpenRouter AI is strictly off by default.",
+        featTitle: "Make your library your own",
+        featSub: "Import public Spotify or YouTube playlists by link, or open a CSV. Keep the original order in sync or make an independent copy.",
+        f1Title: "Bilingual karaoke",
+        f1Sub: "Follow synced lyrics line by line. Load a translated LRC file or translate on your phone after downloading the language.",
+        f2Title: "Playback controls",
+        f2Sub: "Adjust speed from 0.5× to 2× and blend tracks with up to 12 seconds of crossfade. Tune the EQ on supported Android devices.",
+        f3Title: "Playlist artwork",
+        f3Sub: "Generate a cover from the playlist name, combine four album covers or choose your own image.",
+        f4Title: "From mix to playlist",
+        f4Sub: "Your device uses favorites and listening history to build mixes. Open a mix, browse the tracks and save it as a playlist.",
+        f5Title: "Offline listening",
+        f5Sub: "Play local FLAC, MP3 and Opus files. Resume interrupted downloads and choose Wi-Fi only to save mobile data.",
+        f6Title: "Library backup",
+        f6Sub: "Export playlists, favorites and up to 2,000 recent plays as JSON. Restore them on another device and copy audio files separately.",
         intKicker: "Interface",
-        intTitle: "One library, native on Desktop & Mobile.",
-        tabDesktop: "Desktop (Linux & Windows)",
+        intTitle: "Explore the player",
+        tabDesktop: "Desktop",
         tabMobile: "Mobile (Android)",
         desktopTitle: "Integrated frameless desktop player",
-        desktopSub: "Designed for large screens with a responsive playlist sidebar, persistent playback bar, and native libmpv audio.",
+        desktopSub: "A sidebar keeps your library in reach on Linux, Windows and macOS. The player stays visible as you browse.",
         ds1Title: "Frameless integrated titlebar",
         ds1Sub: "Blends cleanly into your KDE Wayland / GNOME dark theme with built-in window controls.",
         ds2Title: "Keyboard-first workflow",
@@ -1287,7 +1368,6 @@
         shotAlbum: "Album Detail",
         shotOnboarding: "Onboarding",
         shotDesktop: "Desktop (Linux)",
-        tourInspect: "Inspect full capture",
         mt0Title: "Full Player, Video & Queue",
         mt0Desc: "Dynamic artwork colors, optional track video toggle, drag-to-reorder queue, speed control, sleep timer, and Infinite Radio.",
         mt1Title: "Synced Karaoke & On-Device Translation",
@@ -1302,6 +1382,7 @@
         mt5Desc: "Track listening time, top artists, top songs, and peak listening hours across every month or full year.",
         mt6Title: "Privacy-First Settings & JSON Backups",
         mt6Desc: "Manual language override, Wi-Fi-only downloads, portable JSON backup/restore, and optional opt-in AI.",
+        dlLatest: "Latest release",
         dlTitle: "Download LumaAudio",
         linuxCmdLabel: "Quick install (KDE / GNOME menu shortcut)",
         copyCmd: "Copy",
@@ -1317,18 +1398,18 @@
         dlMacDmg: "macOS Universal (.dmg)",
         dlMacZip: "macOS App Bundle (.zip)",
         andTitle: "Android APK",
-        andDesc: "Signed production APKs built transparently by GitHub Actions. Includes 5-band hardware EQ, on-device lyrics translation, track video, and Android Auto support.",
+        andDesc: "Choose the universal APK if you are unsure. The smaller ARM64 download is for phones with a 64-bit ARM processor.",
         dlUniversal: "Universal APK",
-        dlArm64: "arm64-v8a APK (Smaller)",
+        dlArm64: "ARM64 APK",
         dlVerify: "Every release includes verifiable SHA-256 checksums built by GitHub Actions.",
         dlAllReleases: "All Releases ↗",
         faqTitle: "Frequently asked questions",
         q1: "Does LumaAudio require a backend or account?",
         a1: "No account is required. Your library, playlists, custom covers, and listening history stay locally on your device in SQLite.",
         q2: "How do I move my library between Desktop and Mobile?",
-        a2: "Use Settings → Export library (.json) on one device and Import backup (.json) on the other. Playlists, likes, favorites, and history merge cleanly.",
+        a2: "In Settings, export the library as JSON. Transfer the file and import the backup on the other device. Copy audio files separately.",
         q3: "How does LumaAudio handle privacy and AI features?",
-        a3: "Daily Mixes, Infinite Radio, and Wrapped stats are computed 100% locally. Optional OpenRouter AI is disabled by default (opt-in) and uses your own API key.",
+        a3: "Mixes and stats are calculated on your device. Radio can search the online catalog. OpenRouter is off by default and requires your own API key.",
         q4: "Which languages are supported?",
         a4: "English, Portuguese, and Spanish — selectable manually in Settings or following your system language automatically.",
         discTitle: "Disclaimer:",
@@ -1341,34 +1422,34 @@
         navInterface: "Desktop e Mobile",
         navDownload: "Download",
         navFaq: "FAQ",
-        heroEyebrow: "CÓDIGO ABERTO · ANDROID · LINUX · WINDOWS · MACOS",
+        heroEyebrow: "Player de código aberto",
         heroLine1: "Sua música,",
         heroLine2: "do seu jeito.",
-        heroSubtitle: "Streaming, arquivos locais FLAC/MP3, tradução de letras sincronizadas no aparelho e playlists com capas personalizadas no Desktop e Mobile.",
+        heroSubtitle: "Ouça música online e seus arquivos locais no mesmo player. Traga suas playlists e descubra mixes criados a partir do que você ouve.",
         ctaDownload: "Download",
-        ctaSource: "Ver código",
-        heroMetaLocal: "100% local por padrão · Sem conta",
+        ctaSource: "Conhecer o app",
+        heroMetaLocal: "Sem cadastro",
         featKicker: "Recursos",
-        featTitle: "Feito para quem realmente valoriza a própria biblioteca.",
-        featSub: "Sem assinaturas, sem servidor de rastreamento e sem amarras. Tudo roda nativamente no seu computador e celular.",
-        f1Title: "Karaokê sincronizado e tradução local",
-        f1Sub: "Letras sincronizadas via LRCLIB com toque para avançar e tradução automática no próprio aparelho abaixo de cada verso.",
-        f2Title: "Equalizador 5 bandas, crossfade e timer",
-        f2Sub: "8 presets, ajuste por banda, reforço de volume, crossfade suave entre faixas, velocidade de reprodução e sleep timer.",
-        f3Title: "Capas personalizadas e geradas por nome",
-        f3Sub: "Capas procedurais criadas automaticamente a partir do nome da playlist, mosaicos 2×2 de 4 álbuns ou sua própria imagem — 100% offline.",
-        f4Title: "Mixes 100% locais e Rádio Infinita",
-        f4Sub: "Motor local de afinidade gera Mix Diário, Mix por Horário, Wrapped anual e Rádio Infinita sem enviar dados para nenhuma IA.",
-        f5Title: "Offline com retomada e áudio local",
-        f5Sub: "Downloads verificados com retomada, importação de .mp3/.flac/.opus locais e sincronização ordenada do Spotify (cópia ou espelho).",
-        f6Title: "Backup portátil JSON e privacidade",
-        f6Sub: "Leve playlists, curtidas e histórico entre PC e celular via JSON. A IA opcional (OpenRouter) vem desativada por padrão.",
+        featTitle: "Uma biblioteca com a sua cara",
+        featSub: "Importe playlists públicas do Spotify ou YouTube por link ou use um CSV. Sincronize a ordem das faixas ou crie uma cópia independente.",
+        f1Title: "Karaokê bilíngue",
+        f1Sub: "Acompanhe a letra verso a verso. Abra um arquivo LRC traduzido ou baixe o idioma no celular para traduzir no próprio aparelho.",
+        f2Title: "Controles de áudio",
+        f2Sub: "Ajuste a velocidade de 0,5× a 2× e misture faixas com até 12 segundos de crossfade. Use o equalizador em aparelhos Android compatíveis.",
+        f3Title: "Capas de playlists",
+        f3Sub: "Gere uma capa a partir do nome da playlist, combine quatro capas de álbuns ou escolha uma imagem sua.",
+        f4Title: "Do mix à playlist",
+        f4Sub: "O app cria mixes no aparelho com base nas suas curtidas e no histórico. Abra um mix, confira as faixas e salve como playlist.",
+        f5Title: "Música offline",
+        f5Sub: "Ouça arquivos FLAC, MP3 e Opus. Retome downloads interrompidos e escolha baixar só por Wi-Fi para poupar dados móveis.",
+        f6Title: "Backup da biblioteca",
+        f6Sub: "Exporte playlists, curtidas e até 2.000 reproduções recentes em JSON. Restaure em outro aparelho e copie os arquivos de áudio separadamente.",
         intKicker: "Interface",
-        intTitle: "Uma biblioteca, nativa no Desktop e Mobile.",
-        tabDesktop: "Desktop (Linux e Windows)",
+        intTitle: "Explore o player",
+        tabDesktop: "Computador",
         tabMobile: "Mobile (Android)",
         desktopTitle: "Player desktop com barra integrada",
-        desktopSub: "Pensado para telas grandes com sidebar responsiva, barra fixa de reprodução e áudio nativo via libmpv.",
+        desktopSub: "No Linux, Windows e macOS, acesse a biblioteca pela barra lateral e controle a reprodução sem sair da tela atual.",
         ds1Title: "Janela integrada ao tema",
         ds1Sub: "Sem barra genérica do sistema: controles próprios integrados ao tema escuro no KDE Wayland e GNOME.",
         ds2Title: "Fluxo focado em teclado",
@@ -1385,7 +1466,6 @@
         shotAlbum: "Detalhes do Álbum",
         shotOnboarding: "Onboarding",
         shotDesktop: "Desktop (Linux)",
-        tourInspect: "Ampliar captura",
         mt0Title: "Player Completo, Vídeo e Fila",
         mt0Desc: "Cores dinâmicas da capa, opção de vídeo da música, fila reordenável por arraste, velocidade, sleep timer e Rádio Infinita.",
         mt1Title: "Karaokê e Tradução no Aparelho",
@@ -1400,6 +1480,7 @@
         mt5Desc: "Acompanhe tempo ouvido, artistas favoritos, faixas mais tocadas e horários de pico por mês ou no resumo anual.",
         mt6Title: "Configurações, Privacidade e Backup",
         mt6Desc: "Troca manual de idioma, downloads só no Wi-Fi, backup/restauração em JSON e IA opcional (opt-in).",
+        dlLatest: "Última versão",
         dlTitle: "Baixar LumaAudio",
         linuxCmdLabel: "Instalação rápida (atalho no menu do KDE / GNOME)",
         copyCmd: "Copiar",
@@ -1415,18 +1496,18 @@
         dlMacDmg: "macOS Universal (.dmg)",
         dlMacZip: "Pacote macOS (.zip)",
         andTitle: "Android APK",
-        andDesc: "APKs de produção assinados e compilados pelo GitHub Actions. Inclui EQ nativo de 5 bandas, tradução de letras no aparelho, vídeo e Android Auto.",
+        andDesc: "Na dúvida, escolha o APK universal. A versão ARM64 é menor e serve para celulares com processador ARM de 64 bits.",
         dlUniversal: "APK Universal",
-        dlArm64: "APK arm64-v8a (Mais leve)",
+        dlArm64: "APK ARM64",
         dlVerify: "Cada release inclui checksums SHA-256 gerados transparentemente pelo GitHub Actions.",
         dlAllReleases: "Todas as Releases ↗",
         faqTitle: "Perguntas frequentes",
         q1: "O LumaAudio precisa de servidor ou conta?",
         a1: "Não. Sua biblioteca, playlists, capas personalizadas e histórico ficam salvos localmente no aparelho em SQLite.",
         q2: "Como passo minha biblioteca entre o PC e o celular?",
-        a2: "Use Configurações → Exportar biblioteca (.json) em um dispositivo e Importar backup (.json) no outro. Playlists, curtidas e histórico são mesclados sem duplicar.",
+        a2: "Nas configurações, exporte a biblioteca em JSON. Transfira o arquivo e importe o backup no outro aparelho. Copie os arquivos de áudio separadamente.",
         q3: "Como o LumaAudio trata privacidade e IA?",
-        a3: "Mixes Diários, Rádio Infinita e Wrapped rodam 100% localmente. A IA opcional (OpenRouter) vem desativada (opt-in) e usa sua própria chave.",
+        a3: "O app calcula mixes e estatísticas no aparelho. A rádio pode consultar o catálogo online. O OpenRouter vem desativado e exige sua própria chave de API.",
         q4: "Quais idiomas são suportados?",
         a4: "Português, Inglês e Espanhol — selecionáveis manualmente nas Configurações ou seguindo automaticamente o idioma do sistema.",
         discTitle: "Aviso:",
@@ -1439,34 +1520,34 @@
         navInterface: "Escritorio y Móvil",
         navDownload: "Descargar",
         navFaq: "FAQ",
-        heroEyebrow: "CÓDIGO ABIERTO · ANDROID · LINUX · WINDOWS · MACOS",
+        heroEyebrow: "Reproductor de código abierto",
         heroLine1: "Tu música,",
         heroLine2: "a tu manera.",
-        heroSubtitle: "Streaming, archivos locales FLAC/MP3, traducción de letras sincronizadas en el dispositivo y playlists con portadas propias en PC y móvil.",
+        heroSubtitle: "Escucha música en línea y tus archivos locales en un solo lugar. Trae tus playlists y descubre mixes basados en lo que escuchas.",
         ctaDownload: "Descargar",
-        ctaSource: "Ver código",
-        heroMetaLocal: "100% local por defecto · Sin cuenta",
+        ctaSource: "Explorar la app",
+        heroMetaLocal: "Sin registro",
         featKicker: "Capacidades",
-        featTitle: "Hecho para quienes valoran su biblioteca musical.",
-        featSub: "Sin suscripciones ni rastreo. Todo funciona de forma nativa en tu ordenador y teléfono.",
-        f1Title: "Karaoke sincronizado y traducción local",
-        f1Sub: "Letras de LRCLIB con toque para buscar y traducción automática en tu dispositivo bajo cada verso.",
-        f2Title: "EQ de 5 bandas, crossfade y timer",
-        f2Sub: "8 presets, ajuste por banda, refuerzo de volumen, fundido cruzado suave, velocidad y temporizador.",
-        f3Title: "Portadas personalizadas y generadas",
-        f3Sub: "Portadas procedimentales generadas con el nombre de la playlist, mosaicos 2×2 de 4 álbumes o tus propias imágenes — 100% offline.",
-        f4Title: "Mezclas locales y Radio Infinita",
-        f4Sub: "Motor de afinidad local para Mezcla Diaria, Wrapped anual y Radio Infinita sin usar ninguna IA externa.",
-        f5Title: "Offline reanudable y audio local",
-        f5Sub: "Descargas verificadas con reanudación, importación de .mp3/.flac/.opus locales y sincronización ordenada de Spotify.",
-        f6Title: "Copia portátil JSON y privacidad",
-        f6Sub: "Lleva playlists, me gusta e historial entre PC y móvil con JSON. La IA opcional viene desactivada por defecto.",
+        featTitle: "Tu biblioteca a tu gusto",
+        featSub: "Importa playlists públicas de Spotify o YouTube por enlace o usa un CSV. Sincroniza el orden de las canciones o crea una copia independiente.",
+        f1Title: "Karaoke bilingüe",
+        f1Sub: "Sigue la letra verso a verso. Abre un archivo LRC traducido o descarga el idioma en tu móvil para traducir sin conexión.",
+        f2Title: "Controles de audio",
+        f2Sub: "Ajusta la velocidad de 0,5× a 2× y mezcla canciones con hasta 12 segundos de fundido. Usa el ecualizador en dispositivos Android compatibles.",
+        f3Title: "Portadas de playlists",
+        f3Sub: "Genera una portada con el nombre de la playlist, combina cuatro carátulas o elige tu propia imagen.",
+        f4Title: "Del mix a tu playlist",
+        f4Sub: "La app crea mixes en tu dispositivo con tus favoritos y tu historial. Abre un mix, revisa las canciones y guárdalo como playlist.",
+        f5Title: "Música sin conexión",
+        f5Sub: "Reproduce archivos FLAC, MP3 y Opus. Reanuda descargas interrumpidas y descarga solo por wifi para ahorrar datos.",
+        f6Title: "Copia de seguridad",
+        f6Sub: "Exporta playlists, favoritos y hasta 2.000 reproducciones recientes en JSON. Restaura en otro dispositivo y copia el audio por separado.",
         intKicker: "Interfaz",
-        intTitle: "Una biblioteca, nativa en Escritorio y Móvil.",
-        tabDesktop: "Escritorio (Linux y Windows)",
+        intTitle: "Explora el reproductor",
+        tabDesktop: "Escritorio",
         tabMobile: "Móvil (Android)",
         desktopTitle: "Reproductor de escritorio integrado",
-        desktopSub: "Diseñado para pantallas grandes con barra lateral responsiva, barra inferior fija y motor libmpv nativo.",
+        desktopSub: "En Linux, Windows y macOS, accede a tu biblioteca desde la barra lateral y controla la reproducción mientras navegas.",
         ds1Title: "Ventana integrada al tema",
         ds1Sub: "Sin barra genérica del sistema: controles integrados al tema oscuro en KDE Wayland y GNOME.",
         ds2Title: "Atajos de teclado",
@@ -1483,7 +1564,6 @@
         shotAlbum: "Detalle del Álbum",
         shotOnboarding: "Onboarding",
         shotDesktop: "Escritorio (Linux)",
-        tourInspect: "Ampliar captura",
         mt0Title: "Reproductor, Vídeo y Cola",
         mt0Desc: "Colores dinámicos, vídeo opcional de la pista, cola reordenable, velocidad, temporizador y Radio Infinita.",
         mt1Title: "Karaoke y Traducción en el Dispositivo",
@@ -1498,6 +1578,7 @@
         mt5Desc: "Tiempo de escucha, artistas principales, canciones y horarios pico por mes o año.",
         mt6Title: "Privacidad, Ajustes y Copias JSON",
         mt6Desc: "Idioma manual, descargas solo Wi-Fi, respaldo JSON portátil e IA opcional (opt-in).",
+        dlLatest: "Última versión",
         dlTitle: "Descargar LumaAudio",
         linuxCmdLabel: "Instalación rápida (acceso directo en KDE / GNOME)",
         copyCmd: "Copiar",
@@ -1513,18 +1594,18 @@
         dlMacDmg: "macOS Universal (.dmg)",
         dlMacZip: "Paquete macOS (.zip)",
         andTitle: "Android APK",
-        andDesc: "APKs de producción firmados y compilados por GitHub Actions. Incluye EQ de 5 bandas, traducción local, vídeo y Android Auto.",
+        andDesc: "Si tienes dudas, elige el APK universal. La versión ARM64 es más pequeña y sirve para móviles con procesador ARM de 64 bits.",
         dlUniversal: "APK Universal",
-        dlArm64: "APK arm64-v8a (Más ligero)",
+        dlArm64: "APK ARM64",
         dlVerify: "Cada versión incluye sumas SHA-256 generadas por GitHub Actions.",
         dlAllReleases: "Todas las Versiones ↗",
         faqTitle: "Preguntas frecuentes",
         q1: "¿Necesita servidor o cuenta?",
         a1: "No. Tu biblioteca, playlists, portadas e historial se guardan localmente en SQLite.",
         q2: "¿Cómo paso mi biblioteca entre PC y móvil?",
-        a2: "Usa Ajustes → Exportar biblioteca (.json) en un dispositivo e Importar copia (.json) en el otro.",
+        a2: "En Ajustes, exporta la biblioteca en JSON. Transfiere el archivo e importa la copia en el otro dispositivo. Copia el audio por separado.",
         q3: "¿Cómo maneja LumaAudio la privacidad y la IA?",
-        a3: "Mezclas Diarias, Radio Infinita y Wrapped funcionan 100% localmente. OpenRouter viene desactivado (opt-in) y usa tu propia clave.",
+        a3: "La app calcula mixes y estadísticas en tu dispositivo. La radio puede consultar el catálogo en línea. OpenRouter está desactivado por defecto y requiere tu propia clave de API.",
         q4: "¿Qué idiomas están disponibles?",
         a4: "Inglés, portugués y español — elegibles manualmente en Ajustes o siguiendo el idioma del sistema.",
         discTitle: "Aviso:",
@@ -1647,7 +1728,7 @@
       btn.addEventListener("click", () => selectMobileTour(Number(btn.getAttribute("data-m"))));
     });
 
-    // Download Hub platform tabs + OS auto-detect
+    // Download platform tabs
     function selectDlTab(platform) {
       document.querySelectorAll("[data-dl-tab]").forEach(b => {
         const active = b.getAttribute("data-dl-tab") === platform;
@@ -1661,12 +1742,6 @@
     document.querySelectorAll("[data-dl-tab]").forEach(btn => {
       btn.addEventListener("click", () => selectDlTab(btn.getAttribute("data-dl-tab")));
     });
-    const ua = navigator.userAgent.toLowerCase();
-    if (ua.includes("android")) selectDlTab("android");
-    else if (ua.includes("mac")) selectDlTab("macos");
-    else if (ua.includes("win")) selectDlTab("windows");
-    else selectDlTab("linux");
-
     // Copy Linux installer command
     document.getElementById("copy-linux-cmd").addEventListener("click", () => {
       const cmd = document.getElementById("linux-install-cmd").textContent;
@@ -1716,7 +1791,7 @@
       .then(rel => {
         if (!rel || !rel.tag_name) return;
         document.getElementById("version-badge").textContent = `${rel.tag_name} · GPL-3.0`;
-        document.getElementById("dl-version-pill").textContent = `${rel.tag_name} · LATEST RELEASE`;
+        document.getElementById("dl-version-pill").textContent = `${rel.tag_name} · `;
         const assets = Array.isArray(rel.assets) ? rel.assets : [];
         const map = [
           ["dl-linux-appimage", "dl-linux-appimage-size", a => a.name.endsWith(".AppImage")],

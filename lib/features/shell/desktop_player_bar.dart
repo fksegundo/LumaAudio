@@ -88,44 +88,58 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
                   )
                 : Row(
                     children: [
-                      GestureDetector(
-                        onTap: () => Navigator.of(context, rootNavigator: true)
-                            .push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const FullPlayerScreen(),
-                          ),
-                        ),
-                        child: TrackArtwork(
-                          url: track.thumbnailUrl,
-                          size: 52,
-                          radius: 8,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => Navigator.of(context, rootNavigator: true)
+                              .push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const FullPlayerScreen(),
                             ),
-                            Text(
-                              track.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: LumaColors.textSecondary,
-                                fontSize: 12.5,
-                              ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 4,
                             ),
-                          ],
+                            child: Row(
+                              children: [
+                                TrackArtwork(
+                                  url: track.thumbnailUrl,
+                                  size: 52,
+                                  radius: 8,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        track.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      Text(
+                                        track.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: LumaColors.textSecondary,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                       if (persisted != null)
@@ -274,6 +288,40 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.tooltipSyncedLyrics,
+                  icon: const Icon(
+                    Icons.lyrics_outlined,
+                    size: 19,
+                    color: LumaColors.textSecondary,
+                  ),
+                  onPressed: track == null
+                      ? null
+                      : () => Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const FullPlayerScreen(
+                                initialShowLyrics: true,
+                              ),
+                            ),
+                          ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.playerNowPlaying,
+                  icon: const Icon(
+                    Icons.open_in_full_rounded,
+                    size: 18,
+                    color: LumaColors.textSecondary,
+                  ),
+                  onPressed: track == null
+                      ? null
+                      : () => Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const FullPlayerScreen(),
+                            ),
+                          ),
+                ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: l10n.radioShort,

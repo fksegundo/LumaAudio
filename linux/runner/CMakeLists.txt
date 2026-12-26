@@ -19,6 +19,12 @@ apply_standard_settings(${BINARY_NAME})
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
+# Link libgcc_s before Flutter so LuaJIT (bundled inside media_kit/libmpv)
+# resolves _Unwind_RaiseException to the system unwinder instead of Flutter's
+# exported copy, preventing SIGSEGV crashes on Linux playback.
+target_link_options(${BINARY_NAME} PRIVATE "LINKER:--no-as-needed")
+target_link_libraries(${BINARY_NAME} PRIVATE gcc_s)
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)

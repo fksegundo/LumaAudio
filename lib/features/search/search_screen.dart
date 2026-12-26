@@ -9,6 +9,7 @@ import '../../core/theme/luma_theme.dart';
 import '../../data/models/album_artist.dart';
 import '../../data/models/track.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../shared/add_to_playlist_sheet.dart';
 import '../shared/artist_navigation.dart';
 import '../shared/track_tile.dart';
 
@@ -30,6 +31,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   List<ArtistModel> _artists = const [];
   bool _loading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = ref.read(searchQueryProvider);
+    if (initial.isNotEmpty) {
+      _controller.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _runSearch(initial.trim());
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -149,7 +162,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               title: Text(l10n.searchAddToPlaylist),
               onTap: () {
                 Navigator.pop(context);
-                _showAddToPlaylistDialog(track);
+                showAddToPlaylistSheet(this.context, ref, track);
               },
             ),
             ListTile(
@@ -160,56 +173,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 openArtistPage(this.context, artistName: track.artist);
               },
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAddToPlaylistDialog(TrackModel track) {
-    final l10n = AppLocalizations.of(context);
-    final playlists = ref.read(playlistsProvider).value ?? const [];
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Text(
-                l10n.searchAddToPlaylistTitle,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-            ),
-            if (playlists.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  l10n.searchCreatePlaylistFirst,
-                  style: const TextStyle(color: LumaColors.textSecondary),
-                ),
-              )
-            else
-              ...playlists.map(
-                (p) => ListTile(
-                  leading: const Icon(Icons.queue_music_rounded),
-                  title: Text(p.name),
-                  subtitle: Text(l10n.libraryTracksCount(p.trackCount)),
-                  onTap: () async {
-                    await ref
-                        .read(libraryRepositoryProvider)
-                        .addTrackToPlaylist(p.id, track);
-                    if (context.mounted) Navigator.pop(context);
-                    if (mounted) {
-                      ScaffoldMessenger.of(this.context).showSnackBar(
-                        SnackBar(content: Text(l10n.searchAddedToPlaylist(p.name))),
-                      );
-                    }
-                  },
-                ),
-              ),
           ],
         ),
       ),
@@ -392,34 +355,54 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isDesktop = MediaQuery.of(context).size.width >= 840;
+
+    ref.listen<String>(searchQueryProvider, (_, next) {
+      if (_controller.text != next) {
+        _controller.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+        _onQueryChanged(next);
+      }
+    });
+
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.searchTitle)),
+      appBar: isDesktop ? null : AppBar(title: Text(l10n.searchTitle)),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              controller: _controller,
-              onChanged: _onQueryChanged,
-              onSubmitted: (v) => _runSearch(v.trim()),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: l10n.searchHint,
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _controller.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          _controller.clear();
-                          _onQueryChanged('');
-                        },
-                      )
-                    : null,
+          if (!isDesktop)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                controller: _controller,
+                onChanged: (v) {
+                  ref.read(searchQueryProvider.notifier).setQuery(v);
+                  _onQueryChanged(v);
+                },
+                onSubmitted: (v) {
+                  ref.read(searchQueryProvider.notifier).setQuery(v.trim());
+                  _runSearch(v.trim());
+                },
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: l10n.searchHint,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _controller.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            _controller.clear();
+                            ref.read(searchQueryProvider.notifier).setQuery('');
+                            _onQueryChanged('');
+                          },
+                        )
+                      : null,
+                ),
               ),
             ),
-          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: EdgeInsets.fromLTRB(16, isDesktop ? 16 : 0, 16, 8),
             child: Row(
               children: [
                 ChoiceChip(

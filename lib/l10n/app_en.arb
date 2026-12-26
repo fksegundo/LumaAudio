@@ -497,5 +497,8 @@
   "playlistSeedCoverHint": "A unique cover is generated automatically from the name — editable anytime.",
   "importAnyUrlSubtitle": "Paste a public Spotify or YouTube / YouTube Music playlist link.",
   "importAnyUrlHint": "Spotify or YouTube playlist link...",
-  "importAnyUrlError": "Paste a Spotify or YouTube playlist link."
+  "importAnyUrlError": "Paste a Spotify or YouTube playlist link.",
+  "addedToPlaylistNamed": "Added to \"{playlist}\"",
+  "@addedToPlaylistNamed": {"placeholders": {"playlist": {"type": "String"}}},
+  "playlistRecLocalSubtitle": "Local suggestions based on your tracks"
 }

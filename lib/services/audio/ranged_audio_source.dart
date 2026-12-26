@@ -62,27 +62,49 @@ class RangedAudioSource extends StreamAudioSource {
           ? min(cursor + chunkSize - 1, endExclusive - 1)
           : cursor + chunkSize - 1;
 
-      final response = await _dio.get<List<int>>(
-        audioStream.url.toString(),
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: {
-            ...audioStream.headers,
-            'Range': 'bytes=$cursor-$chunkEndInclusive',
-          },
-        ),
-      );
+      Response<List<int>>? response;
+      Object? lastError;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          final res = await _dio.get<List<int>>(
+            audioStream.url.toString(),
+            options: Options(
+              responseType: ResponseType.bytes,
+              headers: {
+                ...audioStream.headers,
+                'Range': 'bytes=$cursor-$chunkEndInclusive',
+              },
+            ),
+          );
+          if (res.data != null && res.data!.isNotEmpty) {
+            response = res;
+            break;
+          }
+        } catch (e) {
+          lastError = e;
+        }
+        if (attempt < 2) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 300 * (attempt + 1)),
+          );
+        }
+      }
 
-      final bytes = response.data;
-      if (bytes == null || bytes.isEmpty) break;
+      if (response == null) {
+        if (lastError != null && cursor == start) {
+          throw lastError;
+        }
+        break;
+      }
+
+      final bytes = response.data!;
       yield bytes;
       cursor += bytes.length;
 
       if (!hasKnownLength && response.statusCode != 206) {
         break;
       }
-      if (bytes.length < (chunkEndInclusive - (cursor - bytes.length) + 1)) {
-        // Reached EOF early.
+      if (hasKnownLength && response.statusCode == 200) {
         break;
       }
     }

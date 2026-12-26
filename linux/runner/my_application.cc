@@ -78,6 +78,8 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_set_size_request(empty_titlebar, 0, 0);
   gtk_window_set_titlebar(window, empty_titlebar);
   gtk_window_set_title(window, "LumaAudio");
+  gtk_window_set_default_icon_name(APPLICATION_ID);
+  gtk_window_set_icon_name(window, APPLICATION_ID);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

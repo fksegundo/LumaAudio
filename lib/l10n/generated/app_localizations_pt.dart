@@ -941,4 +941,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get importAnyUrlError =>
       'Cole um link de playlist do Spotify ou YouTube.';
+
+  @override
+  String addedToPlaylistNamed(String playlist) {
+    return 'Adicionada a \"$playlist\"';
+  }
+
+  @override
+  String get playlistRecLocalSubtitle =>
+      'Sugestões locais com base nas suas músicas';
 }

@@ -111,17 +111,6 @@ Set `storeFile` (relative to `android/app` or absolute), `storePassword`, `keyAl
 flutter build apk --release
 ```
 
-## Automated Releases (GitHub Actions)
-
-Review the [2.0 release checklist](RELEASE_CHECKLIST.md) before tagging.
-
-This repository includes two workflows:
-
-- **[CI](.github/workflows/ci.yml)**: Runs `flutter pub get`, `flutter gen-l10n`, `flutter analyze`, and `flutter test` on every push and pull request to `main`.
-- **[Release](.github/workflows/release.yml)**: Automatically builds universal and split-per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), packages Linux (`.AppImage` & `.tar.gz`, plus [`scripts/install-linux.sh`](scripts/install-linux.sh)), Windows (Inno Setup `.exe` installer & `.zip`), and macOS Universal (`.dmg` & `.zip`), generates `SHA256SUMS.txt`, and publishes a GitHub Release when pushing a version tag (or triggered manually via `workflow_dispatch`). Match the tag to the version in `pubspec.yaml`.
-
-> Configure Android release signing secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) in **Settings → Secrets and variables → Actions** so every release APK is signed with your permanent production keystore. No AI API keys are embedded in release builds.
-
 ## License
 
 LumaAudio is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for the full license text.

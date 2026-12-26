@@ -18,7 +18,9 @@ import 'lyrics_view.dart';
 import 'sleep_timer_sheet.dart';
 
 class FullPlayerScreen extends ConsumerStatefulWidget {
-  const FullPlayerScreen({super.key});
+  final bool initialShowLyrics;
+
+  const FullPlayerScreen({super.key, this.initialShowLyrics = false});
 
   @override
   ConsumerState<FullPlayerScreen> createState() => _FullPlayerScreenState();
@@ -27,7 +29,7 @@ class FullPlayerScreen extends ConsumerStatefulWidget {
 class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
   Color _dominantColor = LumaColors.surfaceElevated;
   String? _lastPaletteUrl;
-  bool _showLyrics = false;
+  late bool _showLyrics = widget.initialShowLyrics;
   String? _videoId;
 
   Future<void> _updatePalette(String? url) async {
