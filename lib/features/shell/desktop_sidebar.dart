@@ -25,15 +25,28 @@ class DesktopSidebar extends ConsumerWidget {
     final playlists = ref.watch(playlistsProvider).value ?? const [];
     final mosaicMap = ref.watch(playlistMosaicCoversProvider).value ?? const {};
 
+    final sidebarWidth = (MediaQuery.sizeOf(context).width / 1280 * 236)
+        .clamp(236.0, 360.0)
+        .toDouble();
+    final sidebarScale = sidebarWidth / 236;
+
     return Container(
-      width: 236,
+      width: sidebarWidth,
       color: const Color(0xFF0A0E16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 20, 18, 18),
-            child: LumaAudioWordmark(iconSize: 28, fontSize: 19),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              18 * sidebarScale,
+              20 * sidebarScale,
+              18 * sidebarScale,
+              18 * sidebarScale,
+            ),
+            child: LumaAudioWordmark(
+              iconSize: 28 * sidebarScale,
+              fontSize: 19 * sidebarScale,
+            ),
           ),
           _SidebarItem(
             icon: Icons.home_outlined,
@@ -41,6 +54,7 @@ class DesktopSidebar extends ConsumerWidget {
             label: l10n.navHome,
             selected: currentIndex == 0,
             onTap: () => onSelectBranch(0),
+            scale: sidebarScale,
           ),
           _SidebarItem(
             icon: Icons.library_music_outlined,
@@ -48,6 +62,7 @@ class DesktopSidebar extends ConsumerWidget {
             label: l10n.navLibrary,
             selected: currentIndex == 2,
             onTap: () => onSelectBranch(2),
+            scale: sidebarScale,
           ),
           _SidebarItem(
             icon: Icons.bar_chart_outlined,
@@ -55,20 +70,29 @@ class DesktopSidebar extends ConsumerWidget {
             label: l10n.navStats,
             selected: currentIndex == 3,
             onTap: () => onSelectBranch(3),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Divider(height: 1),
+            scale: sidebarScale,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 10, 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: 16 * sidebarScale,
+              vertical: 12 * sidebarScale,
+            ),
+            child: const Divider(height: 1),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              18 * sidebarScale,
+              0,
+              10 * sidebarScale,
+              6 * sidebarScale,
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     l10n.libraryFilterPlaylists.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 11,
+                    style: TextStyle(
+                      fontSize: 11 * sidebarScale,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.1,
                       color: LumaColors.textMuted,
@@ -77,12 +101,14 @@ class DesktopSidebar extends ConsumerWidget {
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: BoxConstraints(
+                    minWidth: 28 * sidebarScale,
+                    minHeight: 28 * sidebarScale,
+                  ),
                   tooltip: l10n.tooltipNewPlaylist,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.add_rounded,
-                    size: 19,
+                    size: 19 * sidebarScale,
                     color: LumaColors.textSecondary,
                   ),
                   onPressed: () => showPlaylistActionSheet(context),
@@ -92,14 +118,19 @@ class DesktopSidebar extends ConsumerWidget {
           ),
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: EdgeInsets.symmetric(
+                horizontal: 8 * sidebarScale,
+                vertical: 2 * sidebarScale,
+              ),
               itemCount: playlists.length,
               itemBuilder: (context, i) {
                 final pl = playlists[i];
                 return ListTile(
                   dense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 10 * sidebarScale,
+                    vertical: 2 * sidebarScale,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -107,15 +138,15 @@ class DesktopSidebar extends ConsumerWidget {
                     coverUrl: pl.coverUrl,
                     playlistName: pl.name,
                     mosaicTrackUrls: mosaicMap[pl.id] ?? const [],
-                    size: 34,
-                    radius: 6,
+                    size: 34 * sidebarScale,
+                    radius: 6 * sidebarScale,
                   ),
                   title: Text(
                     pl.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
+                    style: TextStyle(
+                      fontSize: 13.5 * sidebarScale,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -124,9 +155,12 @@ class DesktopSidebar extends ConsumerWidget {
               },
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Divider(height: 1),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 16 * sidebarScale,
+              vertical: 6 * sidebarScale,
+            ),
+            child: const Divider(height: 1),
           ),
           _SidebarItem(
             icon: Icons.settings_outlined,
@@ -134,6 +168,7 @@ class DesktopSidebar extends ConsumerWidget {
             label: l10n.settingsTitle,
             selected: false,
             onTap: () => context.push('/settings'),
+            scale: sidebarScale,
           ),
           _SidebarItem(
             icon: Icons.sync_rounded,
@@ -141,8 +176,9 @@ class DesktopSidebar extends ConsumerWidget {
             label: l10n.importTitle,
             selected: false,
             onTap: () => showPlaylistActionSheet(context, initialTab: 1),
+            scale: sidebarScale,
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10 * sidebarScale),
         ],
       ),
     );
@@ -155,6 +191,7 @@ class _SidebarItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final double scale;
 
   const _SidebarItem({
     required this.icon,
@@ -162,37 +199,41 @@ class _SidebarItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    required this.scale,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 2 * scale),
       child: Material(
         color: selected
             ? LumaColors.accent.withValues(alpha: 0.14)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(10 * scale),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(10 * scale),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: EdgeInsets.symmetric(
+              horizontal: 12 * scale,
+              vertical: 10 * scale,
+            ),
             child: Row(
               children: [
                 Icon(
                   selected ? activeIcon : icon,
-                  size: 20,
+                  size: 20 * scale,
                   color: selected ? LumaColors.accent : LumaColors.textSecondary,
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12 * scale),
                 Expanded(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13.8,
+                      fontSize: 13.8 * scale,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color:
                           selected ? LumaColors.accent : LumaColors.textPrimary,

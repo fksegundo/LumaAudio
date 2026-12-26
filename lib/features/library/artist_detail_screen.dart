@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/utils/artwork_url.dart';
+import '../../data/models/album_artist.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../shared/track_tile.dart';
 
@@ -114,11 +115,18 @@ class ArtistDetailScreen extends ConsumerWidget {
           final isFav =
               ref.watch(isArtistFavoriteProvider(data.artist.id)).value ?? false;
           final shuffleEnabled = ref.watch(shuffleProvider).value ?? false;
+          final screenWidth = MediaQuery.sizeOf(context).width;
+          final isDesktop = screenWidth >= 840;
+          final horizontalPadding = screenWidth >= 1200
+              ? 32.0
+              : isDesktop
+                  ? 24.0
+                  : 16.0;
 
           return CustomScrollView(
             slivers: [
               SliverAppBar(
-                expandedHeight: 280,
+                expandedHeight: isDesktop ? 320 : 280,
                 pinned: true,
                 backgroundColor: LumaColors.background,
                 flexibleSpace: FlexibleSpaceBar(
@@ -142,8 +150,8 @@ class ArtistDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       Positioned(
-                        left: 16,
-                        right: 16,
+                        left: horizontalPadding,
+                        right: horizontalPadding,
                         bottom: 14,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,7 +192,7 @@ class ArtistDetailScreen extends ConsumerWidget {
               ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  padding: EdgeInsets.fromLTRB(horizontalPadding, 10, horizontalPadding, 8),
                   child: Row(
                     children: [
                       if (isFav)
@@ -283,7 +291,7 @@ class ArtistDetailScreen extends ConsumerWidget {
               if (data.topSongs.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    padding: EdgeInsets.fromLTRB(horizontalPadding, 14, horizontalPadding, 6),
                     child: Text(
                       l10n.artistPopular,
                       style: const TextStyle(
@@ -332,7 +340,7 @@ class ArtistDetailScreen extends ConsumerWidget {
               if (data.albums.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 12),
+                    padding: EdgeInsets.fromLTRB(horizontalPadding, 22, horizontalPadding, 12),
                     child: Text(
                       l10n.artistAlbumsAndSingles,
                       style: const TextStyle(
@@ -343,57 +351,18 @@ class ArtistDetailScreen extends ConsumerWidget {
                   ),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                   sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 14,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.76,
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: isDesktop ? 220 : 200,
+                      mainAxisSpacing: isDesktop ? 20 : 14,
+                      crossAxisSpacing: isDesktop ? 18 : 12,
+                      childAspectRatio: 0.68,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         final album = data.albums[index];
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () =>
-                              context.push('/library/album/${album.id}'),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AspectRatio(
-                                aspectRatio: 1,
-                                child: TrackArtwork(
-                                  url: album.thumbnailUrl,
-                                  size: double.infinity,
-                                  radius: 10,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                album.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                  height: 1.15,
-                                ),
-                              ),
-                              if (album.year != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  album.year!,
-                                  style: const TextStyle(
-                                    color: LumaColors.textSecondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        );
+                        return _AlbumGridCard(album: album);
                       },
                       childCount: data.albums.length,
                     ),
@@ -404,6 +373,88 @@ class ArtistDetailScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _AlbumGridCard extends StatefulWidget {
+  final AlbumModel album;
+
+  const _AlbumGridCard({required this.album});
+
+  @override
+  State<_AlbumGridCard> createState() => _AlbumGridCardState();
+}
+
+class _AlbumGridCardState extends State<_AlbumGridCard> {
+  bool _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final album = widget.album;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: Material(
+        color: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          decoration: BoxDecoration(
+            color: _hovering
+                ? LumaColors.surfaceElevated
+                : LumaColors.surface.withValues(alpha: 0.52),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: _hovering
+                  ? LumaColors.divider
+                  : LumaColors.divider.withValues(alpha: 0.45),
+            ),
+          ),
+          child: InkWell(
+            onTap: () => context.push('/library/album/${album.id}'),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: TrackArtwork(
+                      url: album.thumbnailUrl,
+                      size: double.infinity,
+                      radius: 8,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    album.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      height: 1.15,
+                    ),
+                  ),
+                  if (album.year != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      album.year!,
+                      style: const TextStyle(
+                        color: LumaColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

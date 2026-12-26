@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'track_video.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
   String? _lastPaletteUrl;
   late bool _showLyrics = widget.initialShowLyrics;
   String? _videoId;
+  double? _seekMs;
 
   Future<void> _updatePalette(String? url) async {
     if (url == _lastPaletteUrl) return;
@@ -287,7 +289,12 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
     final maxMs = duration.inMilliseconds > 0
         ? duration.inMilliseconds.toDouble()
         : 1.0;
-    final currentMs = position.inMilliseconds.clamp(0, maxMs.toInt()).toDouble();
+    final currentMs = (_seekMs ?? position.inMilliseconds.toDouble())
+        .clamp(0, maxMs.toInt())
+        .toDouble();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final maxContentWidth = screenWidth >= 840 ? 720.0 : screenWidth;
+    final horizontalPadding = max(24.0, (screenWidth - maxContentWidth) / 2);
 
     final topGradientColor =
         Color.lerp(_dominantColor, LumaColors.background, 0.25) ??
@@ -310,7 +317,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
         ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
             child: Column(
               children: [
                 const SizedBox(height: 6),
@@ -574,10 +581,12 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                 min: 0,
                 max: maxMs,
                 value: currentMs,
-                onChanged: (value) {
-                  ref
-                      .read(audioHandlerProvider)
-                      .seek(Duration(milliseconds: value.toInt()));
+                onChangeStart: (_) => setState(() => _seekMs = currentMs),
+                onChanged: (value) => setState(() => _seekMs = value),
+                onChangeEnd: (value) {
+                  final target = Duration(milliseconds: value.toInt());
+                  setState(() => _seekMs = null);
+                  ref.read(audioHandlerProvider).seek(target);
                 },
               ),
               Padding(
@@ -586,7 +595,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _formatDuration(position),
+                      _formatDuration(
+                        Duration(milliseconds: currentMs.round()),
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: LumaColors.textSecondary,

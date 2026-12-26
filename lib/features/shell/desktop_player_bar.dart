@@ -20,6 +20,7 @@ class DesktopPlayerBar extends ConsumerStatefulWidget {
 class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
   double _volume = 1.0;
   double _lastNonZeroVolume = 1.0;
+  double? _seekMs;
 
   String _fmt(Duration d) {
     final s = d.inSeconds;
@@ -64,7 +65,12 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
     final maxMs = duration.inMilliseconds > 0
         ? duration.inMilliseconds.toDouble()
         : 1.0;
-    final currentMs = position.inMilliseconds.clamp(0, maxMs.toInt()).toDouble();
+    final currentMs = (_seekMs ?? position.inMilliseconds.toDouble())
+        .clamp(0, maxMs.toInt())
+        .toDouble();
+    final barWidth = MediaQuery.sizeOf(context).width;
+    final showSecondaryControls = barWidth >= 1120;
+    final showVolumeSlider = barWidth >= 980;
 
     return Container(
       height: 86,
@@ -240,7 +246,7 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
                 Row(
                   children: [
                     Text(
-                      _fmt(position),
+                      _fmt(Duration(milliseconds: currentMs.round())),
                       style: const TextStyle(
                         fontSize: 11,
                         color: LumaColors.textSecondary,
@@ -261,11 +267,20 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
                           min: 0,
                           max: maxMs,
                           value: currentMs,
+                          onChangeStart: track == null
+                              ? null
+                              : (_) => setState(() => _seekMs = currentMs),
                           onChanged: track == null
                               ? null
-                              : (v) => handler.seek(
-                                    Duration(milliseconds: v.toInt()),
-                                  ),
+                              : (v) => setState(() => _seekMs = v),
+                          onChangeEnd: track == null
+                              ? null
+                              : (v) {
+                                  final target =
+                                      Duration(milliseconds: v.toInt());
+                                  setState(() => _seekMs = null);
+                                  handler.seek(target);
+                                },
                         ),
                       ),
                     ),
@@ -334,32 +349,34 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
                   ),
                   onPressed: handler.toggleRadioMode,
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: l10n.eqTitle,
-                  icon: Icon(
-                    Icons.equalizer_rounded,
-                    size: 19,
-                    color: eqEnabled
-                        ? LumaColors.accent
-                        : LumaColors.textSecondary,
+                if (showSecondaryControls) ...[
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: l10n.eqTitle,
+                    icon: Icon(
+                      Icons.equalizer_rounded,
+                      size: 19,
+                      color: eqEnabled
+                          ? LumaColors.accent
+                          : LumaColors.textSecondary,
+                    ),
+                    onPressed: () => showEqualizerSheet(context),
                   ),
-                  onPressed: () => showEqualizerSheet(context),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: l10n.sleepTimerTitle,
-                  icon: const Icon(
-                    Icons.bedtime_outlined,
-                    size: 19,
-                    color: LumaColors.textSecondary,
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: l10n.sleepTimerTitle,
+                    icon: const Icon(
+                      Icons.bedtime_outlined,
+                      size: 19,
+                      color: LumaColors.textSecondary,
+                    ),
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      backgroundColor: LumaColors.surface,
+                      builder: (_) => const SleepTimerSheet(),
+                    ),
                   ),
-                  onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    backgroundColor: LumaColors.surface,
-                    builder: (_) => const SleepTimerSheet(),
-                  ),
-                ),
+                ],
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
@@ -373,26 +390,27 @@ class _DesktopPlayerBarState extends ConsumerState<DesktopPlayerBar> {
                   ),
                   onPressed: _toggleMute,
                 ),
-                SizedBox(
-                  width: 92,
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 5,
+                if (showVolumeSlider)
+                  SizedBox(
+                    width: 92,
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 5,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 10,
+                        ),
                       ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 10,
+                      child: Slider(
+                        min: 0,
+                        max: 1,
+                        value: _volume,
+                        onChanged: _setVolume,
                       ),
-                    ),
-                    child: Slider(
-                      min: 0,
-                      max: 1,
-                      value: _volume,
-                      onChanged: _setVolume,
                     ),
                   ),
-                ),
               ],
             ),
           ),

@@ -188,11 +188,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 feedValue.discoverTracks.isNotEmpty));
     final isDesktop = MediaQuery.of(context).size.width >= 840;
     if (isDesktop) {
+      final screenWidth = MediaQuery.sizeOf(context).width;
+      final uiScale = (screenWidth / 1280).clamp(1.0, 1.6).toDouble();
       final mixes = effectiveFeedAsync.value?.mixes ?? const <AiMixModel>[];
       final mixCovers = _pickMixCovers(mixes);
       return Scaffold(
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(28, 10, 28, 16),
+          padding: EdgeInsets.fromLTRB(28 * uiScale, 10, 28 * uiScale, 16),
           children: [
             // Desktop Header Row
             Row(
@@ -200,8 +202,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Expanded(
                   child: Text(
                     _greeting(l10n),
-                    style: const TextStyle(
-                      fontSize: 25,
+                    style: TextStyle(
+                      fontSize: 25 * uiScale,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.6,
                     ),
@@ -222,16 +224,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: LumaColors.accent,
                     foregroundColor: const Color(0xFF06080D),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 16 * uiScale,
+                      vertical: 10 * uiScale,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    textStyle: const TextStyle(
+                    textStyle: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
+                      fontSize: 13.5 * uiScale,
                     ),
                   ),
                 ),
@@ -246,8 +248,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: Text(
                       l10n.homeYourPlaylists,
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: 17 * uiScale,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -264,16 +266,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 4),
               SizedBox(
-                height: 182,
+                height: 182 * uiScale,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: playlists.length > 8 ? 8 : playlists.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  separatorBuilder: (_, _) => SizedBox(width: 14 * uiScale),
                   itemBuilder: (context, index) {
                     final playlist = playlists[index];
                     final mosaic = mosaicMap[playlist.id] ?? const <String>[];
                     return SizedBox(
-                      width: 136,
+                      width: 136 * uiScale,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () =>
@@ -287,7 +289,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   coverUrl: playlist.coverUrl,
                                   playlistName: playlist.name,
                                   mosaicTrackUrls: mosaic,
-                                  size: 136,
+                                  size: 136 * uiScale,
                                   radius: 12,
                                 ),
                                 Positioned(
@@ -321,9 +323,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               playlist.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
+                                fontSize: 13.5 * uiScale,
                               ),
                             ),
                             const SizedBox(height: 1),
@@ -331,9 +333,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               l10n.homeTrackCount(playlist.trackCount),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: LumaColors.textSecondary,
-                                fontSize: 12,
+                                fontSize: 12 * uiScale,
                               ),
                             ),
                           ],
@@ -350,17 +352,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.auto_awesome_rounded,
                     color: LumaColors.accent,
-                    size: 18,
+                    size: 18 * uiScale,
                   ),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       l10n.homeMadeForYou,
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: 17 * uiScale,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -384,16 +386,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 4),
               SizedBox(
-                height: 86,
+                height: 86 * uiScale,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: mixes.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  separatorBuilder: (_, _) => SizedBox(width: 14 * uiScale),
                   itemBuilder: (context, index) => _MixCard(
                     mix: mixes[index],
                     cover: mixCovers[index],
                     colors: _moodColors(mixes[index].mood),
-                    width: 290,
+                    width: 290 * uiScale,
+                    scale: uiScale,
                     onTap: () => _openMix(mixes[index]),
                   ),
                 ),
@@ -405,18 +408,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 12),
               Text(
                 l10n.homeArtists,
-                style: const TextStyle(
-                  fontSize: 17,
+                style: TextStyle(
+                  fontSize: 17 * uiScale,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
               SizedBox(
-                height: 98,
+                height: 98 * uiScale,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: dashboardArtists.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 20),
+                  separatorBuilder: (_, _) => SizedBox(width: 20 * uiScale),
                   itemBuilder: (context, index) {
                     final item = dashboardArtists[index];
                     return InkWell(
@@ -427,14 +430,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         artistName: item.name,
                       ),
                       child: SizedBox(
-                        width: 82,
+                        width: 82 * uiScale,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             TrackArtwork(
                               url: item.thumbnailUrl,
-                              size: 72,
-                              radius: 36,
+                              size: 72 * uiScale,
+                              radius: 36 * uiScale,
                             ),
                             const SizedBox(height: 5),
                             Text(
@@ -442,8 +445,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               maxLines: 1,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: 12 * uiScale,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -877,6 +880,7 @@ class _MixCard extends StatelessWidget {
   final String? cover;
   final List<Color> colors;
   final double width;
+  final double scale;
   final bool compact;
   final VoidCallback onTap;
   final VoidCallback? onSave;
@@ -887,6 +891,7 @@ class _MixCard extends StatelessWidget {
     required this.colors,
     required this.width,
     required this.onTap,
+    this.scale = 1,
     this.compact = false,
     this.onSave,
   });
@@ -894,7 +899,7 @@ class _MixCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final height = compact ? width : 86.0;
+    final height = compact ? width : 86.0 * scale;
     return InkWell(
       borderRadius: BorderRadius.circular(compact ? 12 : 14),
       onTap: onTap,
@@ -940,7 +945,7 @@ class _MixCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
+              padding: EdgeInsets.fromLTRB(12 * scale, 8 * scale, 10 * scale, 10 * scale),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -974,7 +979,7 @@ class _MixCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: compact ? 14.5 : 15.5,
+                      fontSize: (compact ? 14.5 : 15.5) * scale,
                       height: 1.15,
                       color: Colors.white,
                       shadows: const [
@@ -990,7 +995,7 @@ class _MixCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.78),
-                        fontSize: 11.5,
+                        fontSize: 11.5 * scale,
                       ),
                     ),
                   ],
