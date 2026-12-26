@@ -93,7 +93,7 @@ jobs:
             "android-assets/LumaAudio-${TAG}-x86_64.apk"
 
       - name: Upload Android artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-assets
           path: android-assets/*
@@ -166,7 +166,7 @@ jobs:
             "linux-assets/LumaAudio-${TAG}-linux-x64.AppImage"
 
       - name: Upload Linux artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-assets
           path: linux-assets/*
@@ -206,7 +206,7 @@ jobs:
           iscc "/DAppVersion=$ver" windows/installer.iss
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-assets
           path: windows-assets/*
@@ -244,7 +244,7 @@ jobs:
           (cd build/macos/Build/Products/Release && zip -r -y "../../../../../macos-assets/LumaAudio-${TAG}-macos-universal.zip" LumaAudio.app)
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-assets
           path: macos-assets/*
