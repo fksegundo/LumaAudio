@@ -26,13 +26,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _refreshingAi = false;
 
-  String _greeting(AppLocalizations l10n) {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return l10n.greetingMorning;
-    if (hour < 18) return l10n.greetingAfternoon;
-    return l10n.greetingEvening;
-  }
-
   List<Color> _moodColors(String mood) {
     return switch (mood.toLowerCase()) {
       'rock' => [const Color(0xFF7F1D1D), const Color(0xFF1F2937)],
@@ -199,16 +192,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             // Desktop Header Row
             Row(
               children: [
-                Expanded(
-                  child: Text(
-                    _greeting(l10n),
-                    style: TextStyle(
-                      fontSize: 25 * uiScale,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
-                  ),
-                ),
+                const Spacer(),
                 if (aiConfigured) ...[
                   OutlinedButton.icon(
                     onPressed: () => showCreateAiPlaylistSheet(context),
@@ -468,13 +452,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         slivers: [
           SliverAppBar(
             floating: true,
-            title: Row(
-              children: [
-                const LumaAudioLogoMark(size: 26),
-                const SizedBox(width: 10),
-                Text(_greeting(l10n)),
-              ],
-            ),
+            title: const LumaAudioLogoMark(size: 26),
             actions: [
               if (aiConfigured)
                 IconButton(
