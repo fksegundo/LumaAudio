@@ -2,6 +2,16 @@
 
 All notable changes to **LumaAudio** are documented in this file.
 
+## [2.1.1] - 2026-12-26
+
+### Android & Mobile Fixes
+- Fixed playback failure on Android 16 devices when `just_audio`'s `AndroidEqualizer` throws `NullPointerException` (`getNumberOfBands()`) during `setAudioSource`, automatically falling back to a clean `AudioPlayer` and retrying transparently.
+- Fixed ~1-minute audio playback cutoff on Android by enforcing the 1 MB cold-start Range probe on `NewPipeExtractor` streams (`hasPoToken: false`), falling back automatically to `VISIONOS` whenever a stream is cold-start gated.
+- Fixed mobile video playback ("Video unavailable") by serving a local loopback HLS master playlist combining adaptive `VISIONOS` HLS video (preferring up to 1080p) and AAC audio on ExoPlayer/AVPlayer's single native clock.
+
+### Website & SEO
+- Added a custom `1280×640` social preview image (`docs/assets/social-preview.png`), Open Graph/Twitter Card tags, JSON-LD `SoftwareApplication` metadata, `robots.txt`, and `sitemap.xml`.
+
 ## [2.1.0] - 2026-12-26
 
 ### Video Playback & Official Music Videos
