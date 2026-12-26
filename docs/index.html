@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LumaAudio — Independent Open-Source Music Player</title>
+  <meta name="description" content="Independent open-source mobile music player with HD audio, offline downloads, playlist import, synced karaoke lyrics, and monthly stats." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070A10'/%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338BDF8'/%3E%3Cstop offset='50%25' stop-color='%2322D3EE'/%3E%3Cstop offset='100%25' stop-color='%236366F1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 40V24M24 46V18M32 42V22M40 48V16M48 38V26' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #070A10;
+      --surface: #101522;
+      --card: #161D2E;
+      --border: #232F46;
+      --sky: #38BDF8;
+      --cyan: #22D3EE;
+      --indigo: #6366F1;
+      --text: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --gradient: linear-gradient(135deg, #38BDF8 0%, #22D3EE 45%, #6366F1 100%);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 85% 20%, rgba(99, 102, 241, 0.12), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navbar */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(7, 10, 16, 0.72);
+      border-bottom: 1px solid rgba(35, 47, 70, 0.7);
+    }
+
+    .nav-inner {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-text span {
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+    }
+
+    .lang-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .lang-btn.active {
+      background: var(--sky);
+      color: #070A10;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(16, 21, 34, 0.7);
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--sky);
+      background: var(--card);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 64px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--cyan);
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    h1 {
+      font-size: clamp(2.3rem, 4.5vw, 3.6rem);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+
+    .gradient-text {
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      max-width: 520px;
+      margin-bottom: 30px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 24px;
+      border-radius: 12px;
+      background: var(--gradient);
+      color: #070A10;
+      font-weight: 800;
+      font-size: 0.96rem;
+      box-shadow: 0 12px 30px rgba(34, 211, 238, 0.22);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(34, 211, 238, 0.3);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.96rem;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--sky);
+      transform: translateY(-2px);
+    }
+
+    .release-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .release-meta a {
+      color: var(--sky);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Dual phone mockup */
+    .phone-showcase {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 460px;
+    }
+
+    .phone-showcase::before {
+      content: "";
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.12), transparent 70%);
+      filter: blur(28px);
+      z-index: 0;
+    }
+
+    .phone {
+      position: relative;
+      z-index: 1;
+      border-radius: 30px;
+      border: 6px solid #1E293B;
+      background: #070A10;
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      width: 230px;
+    }
+
+    .phone img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .phone-left {
+      transform: translateX(26px) translateY(18px) rotate(-5deg);
+      opacity: 0.92;
+      z-index: 1;
+    }
+
+    .phone-right {
+      transform: translateX(-22px) translateY(-10px) rotate(3deg);
+      z-index: 2;
+      width: 245px;
+      border-color: #2A3852;
+    }
+
+    /* Section headings */
+    section { padding: 72px 0; }
+
+    .section-head {
+      text-align: center;
+      max-width: 640px;
+      margin: 0 auto 44px;
+    }
+
+    .section-eyebrow {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: clamp(1.75rem, 3vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .section-sub {
+      color: var(--text-secondary);
+      font-size: 1rem;
+    }
+
+    /* Features grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .feature-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      color: var(--cyan);
+    }
+
+    .feature-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .feature-card p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    /* Screenshots gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .shot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      text-align: center;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--cyan);
+    }
+
+    .shot-card img {
+      width: 100%;
+      border-radius: 14px;
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .shot-card span {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Download card */
+    .download-box {
+      background: linear-gradient(135deg, rgba(16, 21, 34, 0.95), rgba(22, 29, 46, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 24px;
+      padding: 40px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .download-box h2 { margin-bottom: 10px; }
+    .download-box p {
+      color: var(--text-secondary);
+      max-width: 560px;
+      margin: 0 auto 26px;
+    }
+
+    .download-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .download-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* FAQ */
+    .faq-list {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    summary {
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "+";
+      color: var(--cyan);
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    details[open] summary::after { content: "−"; }
+
+    details p {
+      margin-top: 10px;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .disclaimer-box {
+      background: rgba(16, 21, 34, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 22px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 18px;
+    }
+
+    .footer-links a:hover { color: var(--sky); }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(4, 6, 12, 0.9);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-height: 90vh;
+      max-width: 92vw;
+      border-radius: 18px;
+      border: 2px solid var(--border);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.8);
+    }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; text-align: center; padding-top: 48px; }
+      .hero-sub { margin-left: auto; margin-right: auto; }
+      .cta-row, .release-meta { justify-content: center; }
+      .phone-showcase { min-height: 360px; }
+      .phone { width: 175px; }
+      .phone-right { width: 190px; }
+      .features-grid, .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 560px) {
+      .features-grid, .gallery-grid { grid-template-columns: 1fr; }
+      .download-box { padding: 28px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <svg width="30" height="30" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#101522" stroke="#232F46" stroke-width="2"/>
+          <defs>
+            <linearGradient id="logoGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38BDF8"/>
+              <stop offset="50%" stop-color="#22D3EE"/>
+              <stop offset="100%" stop-color="#6366F1"/>
+            </linearGradient>
+          </defs>
+          <path d="M16 40V24M24 46V18M32 42V22M40 48V16M48 38V26" stroke="url(#logoGrad)" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-text">Luma<span>Audio</span></span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#screenshots" data-i18n="navScreenshots">Screenshots</a>
+        <a href="#download" data-i18n="navDownload">Download</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+      </nav>
+
+      <div class="nav-right">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="pt">PT</button>
+          <button class="lang-btn" data-lang="es">ES</button>
+        </div>
+        <a href="https://github.com/fksegundo/LumaAudio" target="_blank" rel="noopener" class="btn-ghost">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.97 10.97 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.25 5.68.41.35.78 1.06.78 2.13v3.16c0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="container hero">
+      <div>
+        <div class="badge">
+          <span class="badge-dot"></span>
+          <span id="version-badge">Open Source • GPL-3.0</span>
+        </div>
+        <h1 data-i18n-html="heroTitle">Your music, <span class="gradient-text">without limits.</span></h1>
+        <p class="hero-sub" data-i18n="heroSubtitle">
+          An independent, open-source music player crafted for high-quality audio, offline downloads, playlist portability, synced karaoke lyrics, and clean listening insights.
+        </p>
+        <div class="cta-row">
+          <a id="hero-download-btn" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span data-i18n="ctaDownload">Download APK</span>
+          </a>
+          <a href="https://github.com/fksegundo/LumaAudio" target="_blank" rel="noopener" class="btn-secondary" data-i18n="ctaGithub">
+            View Source
+          </a>
+        </div>
+        <div class="release-meta">
+          <span data-i18n="metaPlatforms">Android APK • Flutter • EN / PT / ES</span>
+          <a id="arm64-link" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" style="display:none;" data-i18n="metaArm64">arm64-v8a APK</a>
+        </div>
+      </div>
+
+      <div class="phone-showcase" aria-hidden="true">
+        <div class="phone phone-left">
+          <img src="screenshots/home.png" alt="LumaAudio Home" />
+        </div>
+        <div class="phone phone-right">
+          <img src="screenshots/player.png" alt="LumaAudio Player" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="container">
+      <div class="section-head">
+        <div class="section-eyebrow" data-i18n="featEyebrow">Features</div>
+        <h2 data-i18n="featTitle">Everything you expect from a modern player</h2>
+        <p class="section-sub" data-i18n="featSub">Zero backend required. Local-first library, crisp audio, and thoughtful UX.</p>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </div>
+          <h3 data-i18n="f1Title">Highest-Quality Audio</h3>
+          <p data-i18n="f1Desc">Automatically prefers the highest available bitrate per platform (Opus/WebM, OGG, or AAC/M4A on Android; M4A on iOS) with full background & Bluetooth AVRCP controls.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <h3 data-i18n="f2Title">Offline Downloads</h3>
+          <p data-i18n="f2Desc">Save individual tracks or entire playlists with atomic downloads, Wi-Fi-only gating, and live percentage and file-size progress.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </div>
+          <h3 data-i18n="f3Title">Playlist Import</h3>
+          <p data-i18n="f3Desc">Bring your Spotify playlists via public link or CSV export (Exportify, TuneMyMusic, Soundiiz) with smart matching and idempotent re-sync.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          </div>
+          <h3 data-i18n="f4Title">Synced Karaoke Lyrics</h3>
+          <p data-i18n="f4Desc">Time-synced lyrics powered by LRCLIB with dead-centered active-line highlighting, tap-to-seek, and offline caching.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <h3 data-i18n="f5Title">Artist Pages & HD Covers</h3>
+          <p data-i18n="f5Desc">Explore Top 10 popular tracks and full album grids right from the player, dashboard, search, or stats — paired with HD cover art upgrades.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </div>
+          <h3 data-i18n="f6Title">Monthly Stats & Discovery</h3>
+          <p data-i18n="f6Desc">Track listening time, top artists, top tracks, and peak listening hours per month — plus smart mixes and end-of-playlist suggestions.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section id="screenshots" class="container">
+      <div class="section-head">
+        <div class="section-eyebrow" data-i18n="shotEyebrow">Preview</div>
+        <h2 data-i18n="shotTitle">Built for focus and speed</h2>
+        <p class="section-sub" data-i18n="shotSub">Click any screenshot to inspect it in full size.</p>
+      </div>
+
+      <div class="gallery-grid">
+        <div class="shot-card" onclick="openLightbox('screenshots/home.png')">
+          <img src="screenshots/home.png" alt="Home screen" loading="lazy" />
+          <span data-i18n="shotHome">Home & Discovery</span>
+        </div>
+        <div class="shot-card" onclick="openLightbox('screenshots/player.png')">
+          <img src="screenshots/player.png" alt="Player screen" loading="lazy" />
+          <span data-i18n="shotPlayer">Full Player</span>
+        </div>
+        <div class="shot-card" onclick="openLightbox('screenshots/karaoke.png')">
+          <img src="screenshots/karaoke.png" alt="Karaoke lyrics screen" loading="lazy" />
+          <span data-i18n="shotKaraoke">Synced Karaoke</span>
+        </div>
+        <div class="shot-card" onclick="openLightbox('screenshots/album.png')">
+          <img src="screenshots/album.png" alt="Album detail screen" loading="lazy" />
+          <span data-i18n="shotAlbum">Album Detail</span>
+        </div>
+        <div class="shot-card" onclick="openLightbox('screenshots/stats.png')">
+          <img src="screenshots/stats.png" alt="Stats screen" loading="lazy" />
+          <span data-i18n="shotStats">Monthly Statistics</span>
+        </div>
+        <div class="shot-card" onclick="openLightbox('screenshots/onboarding.png')">
+          <img src="screenshots/onboarding.png" alt="Onboarding screen" loading="lazy" />
+          <span data-i18n="shotOnboarding">Onboarding</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section id="download" class="container">
+      <div class="download-box">
+        <div class="section-eyebrow" data-i18n="dlEyebrow">Get LumaAudio</div>
+        <h2 data-i18n="dlTitle">Download the latest Android APK</h2>
+        <p data-i18n="dlSub">Built automatically by GitHub Actions with SHA-256 checksums attached to every release.</p>
+        <div class="download-buttons">
+          <a id="dl-universal" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="btn-primary">
+            <span data-i18n="dlUniversal">Download Universal APK</span>
+          </a>
+          <a id="dl-arm64" href="https://github.com/fksegundo/LumaAudio/releases/latest" target="_blank" rel="noopener" class="btn-secondary">
+            <span data-i18n="dlArm64">arm64-v8a (Smaller)</span>
+          </a>
+        </div>
+        <div class="download-note" id="dl-note" data-i18n="dlNote">All releases and SHA256SUMS.txt are available on GitHub Releases.</div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="container">
+      <div class="section-head">
+        <div class="section-eyebrow">FAQ</div>
+        <h2 data-i18n="faqTitle">Frequently asked questions</h2>
+      </div>
+
+      <div class="faq-list">
+        <details>
+          <summary data-i18n="q1">Does LumaAudio require a backend or account?</summary>
+          <p data-i18n="a1">No. Your library, playlists, favorites, listening stats, and offline downloads stay 100% local on your device in SQLite.</p>
+        </details>
+        <details>
+          <summary data-i18n="q2">Which languages are supported?</summary>
+          <p data-i18n="a2">The app follows your device language automatically and currently ships with English, Portuguese, and Spanish — falling back to English for other locales.</p>
+        </details>
+        <details>
+          <summary data-i18n="q3">Why isn't LumaAudio on the Play Store?</summary>
+          <p data-i18n="a3">LumaAudio is an independent GPL-3.0 open-source project distributed directly via GitHub Releases with transparent source code and checksums.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="disclaimer-box">
+        <strong data-i18n="discTitle">Disclaimer:</strong>
+        <span data-i18n="discBody">LumaAudio is an independent, open-source project and is not affiliated with, endorsed by, or sponsored by YouTube, Google, or Spotify. All trademarks belong to their respective owners.</span>
+      </div>
+      <div class="footer-row">
+        <span>© 2026 LumaAudio • GPL-3.0 License</span>
+        <div class="footer-links">
+          <a href="https://github.com/fksegundo/LumaAudio" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/fksegundo/LumaAudio/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/fksegundo/LumaAudio/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" src="" alt="Screenshot preview" />
+  </div>
+
+  <script>
+    const translations = {
+      en: {
+        navFeatures: "Features",
+        navScreenshots: "Screenshots",
+        navDownload: "Download",
+        navFaq: "FAQ",
+        heroTitle: 'Your music, <span class="gradient-text">without limits.</span>',
+        heroSubtitle: "An independent, open-source music player crafted for high-quality audio, offline downloads, playlist portability, synced karaoke lyrics, and clean listening insights.",
+        ctaDownload: "Download APK",
+        ctaGithub: "View Source",
+        metaPlatforms: "Android APK • Flutter • EN / PT / ES",
+        metaArm64: "arm64-v8a APK",
+        featEyebrow: "Features",
+        featTitle: "Everything you expect from a modern player",
+        featSub: "Zero backend required. Local-first library, crisp audio, and thoughtful UX.",
+        f1Title: "Highest-Quality Audio",
+        f1Desc: "Automatically prefers the highest available bitrate per platform (Opus/WebM, OGG, or AAC/M4A on Android; M4A on iOS) with full background & Bluetooth AVRCP controls.",
+        f2Title: "Offline Downloads",
+        f2Desc: "Save individual tracks or entire playlists with atomic downloads, Wi-Fi-only gating, and live percentage and file-size progress.",
+        f3Title: "Playlist Import",
+        f3Desc: "Bring your Spotify playlists via public link or CSV export (Exportify, TuneMyMusic, Soundiiz) with smart matching and idempotent re-sync.",
+        f4Title: "Synced Karaoke Lyrics",
+        f4Desc: "Time-synced lyrics powered by LRCLIB with dead-centered active-line highlighting, tap-to-seek, and offline caching.",
+        f5Title: "Artist Pages & HD Covers",
+        f5Desc: "Explore Top 10 popular tracks and full album grids right from the player, dashboard, search, or stats — paired with HD cover art upgrades.",
+        f6Title: "Monthly Stats & Discovery",
+        f6Desc: "Track listening time, top artists, top tracks, and peak listening hours per month — plus smart mixes and end-of-playlist suggestions.",
+        shotEyebrow: "Preview",
+        shotTitle: "Built for focus and speed",
+        shotSub: "Click any screenshot to inspect it in full size.",
+        shotHome: "Home & Discovery",
+        shotPlayer: "Full Player",
+        shotKaraoke: "Synced Karaoke",
+        shotAlbum: "Album Detail",
+        shotStats: "Monthly Statistics",
+        shotOnboarding: "Onboarding",
+        dlEyebrow: "Get LumaAudio",
+        dlTitle: "Download the latest Android APK",
+        dlSub: "Built automatically by GitHub Actions with SHA-256 checksums attached to every release.",
+        dlUniversal: "Download Universal APK",
+        dlArm64: "arm64-v8a (Smaller)",
+        dlNote: "All releases and SHA256SUMS.txt are available on GitHub Releases.",
+        faqTitle: "Frequently asked questions",
+        q1: "Does LumaAudio require a backend or account?",
+        a1: "No. Your library, playlists, favorites, listening stats, and offline downloads stay 100% local on your device in SQLite.",
+        q2: "Which languages are supported?",
+        a2: "The app follows your device language automatically and currently ships with English, Portuguese, and Spanish — falling back to English for other locales.",
+        q3: "Why isn't LumaAudio on the Play Store?",
+        a3: "LumaAudio is an independent GPL-3.0 open-source project distributed directly via GitHub Releases with transparent source code and checksums.",
+        discTitle: "Disclaimer:",
+        discBody: "LumaAudio is an independent, open-source project and is not affiliated with, endorsed by, or sponsored by YouTube, Google, or Spotify. All trademarks belong to their respective owners."
+      },
+      pt: {
+        navFeatures: "Recursos",
+        navScreenshots: "Capturas",
+        navDownload: "Download",
+        navFaq: "FAQ",
+        heroTitle: 'Sua música, <span class="gradient-text">sem limites.</span>',
+        heroSubtitle: "Um player de música independente e open-source focado em áudio em alta qualidade, downloads offline, importação de playlists, karaokê sincronizado e estatísticas mensais.",
+        ctaDownload: "Baixar APK",
+        ctaGithub: "Ver Código",
+        metaPlatforms: "APK Android • Flutter • EN / PT / ES",
+        metaArm64: "APK arm64-v8a",
+        featEyebrow: "Recursos",
+        featTitle: "Tudo o que você espera de um player moderno",
+        featSub: "Sem backend obrigatório. Biblioteca local, áudio nítido e UX cuidada.",
+        f1Title: "Áudio na Melhor Qualidade",
+        f1Desc: "Prioriza automaticamente o maior bitrate disponível por plataforma (Opus/WebM, OGG ou AAC/M4A no Android; M4A no iOS), com segundo plano e controles Bluetooth AVRCP.",
+        f2Title: "Downloads Offline",
+        f2Desc: "Baixe músicas ou playlists inteiras com download atômico, trava apenas Wi-Fi e progresso em porcentagem e tamanho.",
+        f3Title: "Importação de Playlists",
+        f3Desc: "Traga suas playlists do Spotify por link público ou CSV (Exportify, TuneMyMusic, Soundiiz) com matching inteligente e re-sync sem duplicar.",
+        f4Title: "Karaokê Sincronizado",
+        f4Desc: "Letras sincronizadas via LRCLIB com destaque centralizado na linha atual, toque para avançar e cache offline.",
+        f5Title: "Páginas de Artista e Capas HD",
+        f5Desc: "Veja o Top 10 e a grade de álbuns direto pelo player, início, busca ou estatísticas — sempre com capas em alta resolução.",
+        f6Title: "Estatísticas e Descoberta",
+        f6Desc: "Acompanhe tempo ouvido, top artistas, faixas mais tocadas e horários de pico por mês — além de mixes e sugestões no fim das playlists.",
+        shotEyebrow: "Prévia",
+        shotTitle: "Feito para fluidez e visual limpo",
+        shotSub: "Clique em qualquer captura para ampliar.",
+        shotHome: "Início e Descobertas",
+        shotPlayer: "Player Completo",
+        shotKaraoke: "Karaokê Sincronizado",
+        shotAlbum: "Detalhes do Álbum",
+        shotStats: "Estatísticas Mensais",
+        shotOnboarding: "Onboarding",
+        dlEyebrow: "Baixe o LumaAudio",
+        dlTitle: "Baixe o APK Android mais recente",
+        dlSub: "Compilado automaticamente pelo GitHub Actions com checksums SHA-256 em cada release.",
+        dlUniversal: "Baixar APK Universal",
+        dlArm64: "arm64-v8a (Mais leve)",
+        dlNote: "Todas as versões e o arquivo SHA256SUMS.txt estão disponíveis no GitHub Releases.",
+        faqTitle: "Perguntas frequentes",
+        q1: "Precisa de servidor ou conta?",
+        a1: "Não. Sua biblioteca, playlists, favoritos, estatísticas e downloads offline ficam 100% locais no aparelho (SQLite).",
+        q2: "Quais idiomas são suportados?",
+        a2: "O app segue o idioma do dispositivo automaticamente e conta com Inglês, Português e Espanhol — com fallback para Inglês nos demais idiomas.",
+        q3: "Por que não está na Play Store?",
+        a3: "O LumaAudio é um projeto independente sob licença GPL-3.0 distribuído diretamente via GitHub Releases, com código aberto e checksums públicos.",
+        discTitle: "Aviso:",
+        discBody: "O LumaAudio é um projeto independente e open-source. Não é afiliado, endossado ou patrocinado pelo YouTube, Google ou Spotify. Todas as marcas registradas pertencem aos seus respectivos proprietários."
+      },
+      es: {
+        navFeatures: "Funciones",
+        navScreenshots: "Capturas",
+        navDownload: "Descargar",
+        navFaq: "FAQ",
+        heroTitle: 'Tu música, <span class="gradient-text">sin límites.</span>',
+        heroSubtitle: "Un reproductor independiente y de código abierto enfocado en audio de alta calidad, descargas offline, importación de playlists, karaoke sincronizado y estadísticas mensuales.",
+        ctaDownload: "Descargar APK",
+        ctaGithub: "Ver Código",
+        metaPlatforms: "APK Android • Flutter • EN / PT / ES",
+        metaArm64: "APK arm64-v8a",
+        featEyebrow: "Funciones",
+        featTitle: "Todo lo que esperas de un reproductor moderno",
+        featSub: "Sin backend obligatorio. Biblioteca local, audio nítido y UX cuidada.",
+        f1Title: "Audio en Máxima Calidad",
+        f1Desc: "Prioriza automáticamente el mayor bitrate disponible por plataforma (Opus/WebM, OGG o AAC/M4A en Android; M4A en iOS) con segundo plano y controles Bluetooth AVRCP.",
+        f2Title: "Descargas Offline",
+        f2Desc: "Guarda canciones o playlists completas con descargas atómicas, modo solo Wi-Fi y progreso en porcentaje y tamaño.",
+        f3Title: "Importación de Playlists",
+        f3Desc: "Trae tus playlists de Spotify por enlace público o CSV (Exportify, TuneMyMusic, Soundiiz) con coincidencia inteligente y sincronización sin duplicar.",
+        f4Title: "Karaoke Sincronizado",
+        f4Desc: "Letras sincronizadas vía LRCLIB con línea activa centrada, toque para avanzar y caché offline.",
+        f5Title: "Artistas y Portadas HD",
+        f5Desc: "Explora el Top 10 y la galería de álbumes desde el reproductor, inicio, búsqueda o estadísticas — con portadas en alta resolución.",
+        f6Title: "Estadísticas y Descubrimiento",
+        f6Desc: "Sigue tu tiempo de escucha, artistas principales, canciones favoritas y horarios pico por mes.",
+        shotEyebrow: "Vista previa",
+        shotTitle: "Diseñado para velocidad y enfoque",
+        shotSub: "Haz clic en cualquier captura para ampliarla.",
+        shotHome: "Inicio y Descubrimientos",
+        shotPlayer: "Reproductor Completo",
+        shotKaraoke: "Karaoke Sincronizado",
+        shotAlbum: "Detalle del Álbum",
+        shotStats: "Estadísticas Mensuales",
+        shotOnboarding: "Onboarding",
+        dlEyebrow: "Obtén LumaAudio",
+        dlTitle: "Descarga el último APK para Android",
+        dlSub: "Compilado automáticamente por GitHub Actions con sumas SHA-256 en cada versión.",
+        dlUniversal: "Descargar APK Universal",
+        dlArm64: "arm64-v8a (Más ligero)",
+        dlNote: "Todas las versiones y SHA256SUMS.txt están disponibles en GitHub Releases.",
+        faqTitle: "Preguntas frecuentes",
+        q1: "¿Necesita servidor o cuenta?",
+        a1: "No. Tu biblioteca, playlists, favoritos, estadísticas y descargas offline se guardan 100% localmente en tu dispositivo (SQLite).",
+        q2: "¿Qué idiomas están disponibles?",
+        a2: "La app sigue el idioma del dispositivo automáticamente e incluye Inglés, Portugués y Español — con inglés como respaldo.",
+        q3: "¿Por qué no está en Play Store?",
+        a3: "LumaAudio es un proyecto independiente GPL-3.0 distribuido directamente en GitHub Releases con código abierto y checksums públicos.",
+        discTitle: "Aviso:",
+        discBody: "LumaAudio es un proyecto independiente y de código abierto. No está afiliado, respaldado ni patrocinado por YouTube, Google o Spotify. Todas las marcas registradas pertenecen a sus respectivos propietarios."
+      }
+    };
+
+    function applyLang(lang) {
+      const dict = translations[lang] || translations.en;
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach(el => {
+        const key = el.getAttribute("data-i18n-html");
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      document.querySelectorAll(".lang-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
+      });
+      try { localStorage.setItem("lumaaudio_lang", lang); } catch (_) {}
+    }
+
+    function detectLang() {
+      try {
+        const saved = localStorage.getItem("lumaaudio_lang");
+        if (saved && translations[saved]) return saved;
+      } catch (_) {}
+      const nav = (navigator.language || "en").toLowerCase();
+      if (nav.startsWith("pt")) return "pt";
+      if (nav.startsWith("es")) return "es";
+      return "en";
+    }
+
+    document.querySelectorAll(".lang-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyLang(btn.getAttribute("data-lang")));
+    });
+
+    applyLang(detectLang());
+
+    function openLightbox(src) {
+      document.getElementById("lightbox-img").src = src;
+      document.getElementById("lightbox").classList.add("open");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.remove("open");
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closeLightbox();
+    });
+
+    // Fetch latest release metadata from GitHub API
+    fetch("https://api.github.com/repos/fksegundo/LumaAudio/releases/latest")
+      .then(r => r.ok ? r.json() : null)
+      .then(rel => {
+        if (!rel || !rel.tag_name) return;
+        const badge = document.getElementById("version-badge");
+        badge.textContent = `${rel.tag_name} • Open Source • GPL-3.0`;
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const universal = assets.find(a => a.name.includes("universal.apk"));
+        const arm64 = assets.find(a => a.name.includes("arm64-v8a.apk"));
+        if (universal) {
+          document.getElementById("hero-download-btn").href = universal.browser_download_url;
+          document.getElementById("dl-universal").href = universal.browser_download_url;
+        }
+        if (arm64) {
+          const arm64Meta = document.getElementById("arm64-link");
+          arm64Meta.href = arm64.browser_download_url;
+          arm64Meta.style.display = "inline";
+          document.getElementById("dl-arm64").href = arm64.browser_download_url;
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

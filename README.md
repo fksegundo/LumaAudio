@@ -1,11 +1,16 @@
 # LumaAudio
 
 <p align="center">
+  <a href="https://fksegundo.github.io/LumaAudio/"><img src="https://img.shields.io/badge/Website-LumaAudio-22D3EE?logo=githubpages&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" />
   <img src="https://github.com/fksegundo/LumaAudio/actions/workflows/ci.yml/badge.svg" alt="CI" />
   <img src="https://github.com/fksegundo/LumaAudio/actions/workflows/release.yml/badge.svg" alt="Release" />
   <img src="https://img.shields.io/badge/Languages-EN%20%7C%20PT%20%7C%20ES-22D3EE" alt="i18n" />
+</p>
+
+<p align="center">
+  <a href="https://fksegundo.github.io/LumaAudio/"><strong>🌐 Visit the LumaAudio Website →</strong></a>
 </p>
 
 Independent, open-source mobile music player built with Flutter, focused on high-quality audio streaming, offline downloads, playlist portability, synced karaoke lyrics, and clean playback UX.
