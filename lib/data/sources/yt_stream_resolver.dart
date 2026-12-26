@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import 'po_token_bridge.dart';
+import 'yt_manifest_client.dart';
 
 class ResolvedAudioStream {
   final Uri url;
@@ -32,7 +33,10 @@ class ResolvedAudioStream {
 }
 
 abstract class AudioStreamResolver {
-  Future<ResolvedAudioStream> resolve(String videoId, {bool forceRefresh = false});
+  Future<ResolvedAudioStream> resolve(
+    String videoId, {
+    bool forceRefresh = false,
+  });
   void invalidate(String videoId);
   void dispose();
 }
@@ -46,44 +50,25 @@ class YtStreamResolver implements AudioStreamResolver {
       'com.google.android.youtube/$_androidClientVersion (Linux; U; Android 11) gzip';
   static const int _coldStartGateBytes = 1024 * 1024;
 
-  static const YoutubeApiClient _visionosClient = YoutubeApiClient({
-    'context': {
-      'client': {
-        'clientName': 'VISIONOS',
-        'clientVersion': '1.02',
-        'deviceMake': 'Apple',
-        'deviceModel': 'RealityDevice17,1',
-        'userAgent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
-        'osName': 'visionOS',
-        'osVersion': '26.5.23O471',
-        'hl': 'en',
-        'timeZone': 'UTC',
-        'utcOffsetMinutes': 0,
-      },
-    },
-  }, _playerUrl);
-
   final Dio _dio;
   final YoutubeExplode _yt;
   final PoTokenBridge _poTokenBridge;
   final bool _ownsClient;
   final Map<String, ResolvedAudioStream> _cache = {};
 
-  YtStreamResolver({
-    Dio? dio,
-    YoutubeExplode? yt,
-    PoTokenBridge? poTokenBridge,
-  })  : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                validateStatus: (status) => status != null && status < 500,
-              ),
+  YtStreamResolver({Dio? dio, YoutubeExplode? yt, PoTokenBridge? poTokenBridge})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 15),
+              validateStatus: (status) => status != null && status < 500,
             ),
-        _yt = yt ?? YoutubeExplode(),
-        _poTokenBridge = poTokenBridge ?? PoTokenBridge(),
-        _ownsClient = yt == null;
+          ),
+      _yt = yt ?? YoutubeExplode(),
+      _poTokenBridge = poTokenBridge ?? PoTokenBridge(),
+      _ownsClient = yt == null;
 
   @override
   Future<ResolvedAudioStream> resolve(
@@ -107,7 +92,9 @@ class YtStreamResolver implements AudioStreamResolver {
         final ext = _extensionForMime(webStream.mimeType);
         final bitrate = webStream.bitrate > 0 ? webStream.bitrate : 160000;
         // ignore: avoid_print
-        print('[LumaPoToken] Resolved $videoId via native extractor: mime=${webStream.mimeType} br=${bitrate ~/ 1000}kbps total=${webStream.totalBytes} hasPot=${webStream.hasPoToken}');
+        print(
+          '[LumaPoToken] Resolved $videoId via native extractor: mime=${webStream.mimeType} br=${bitrate ~/ 1000}kbps total=${webStream.totalBytes} hasPot=${webStream.hasPoToken}',
+        );
         final resolved = ResolvedAudioStream(
           url: webStream.url,
           mimeType: webStream.mimeType,
@@ -133,7 +120,9 @@ class YtStreamResolver implements AudioStreamResolver {
     // allowance without requiring a proof-of-origin token.
     try {
       final visionos = await _validateStream(
-        await _resolveViaYoutubeExplode(videoId, [_visionosClient]),
+        await _resolveViaYoutubeExplode(videoId, [
+          preferredYoutubeManifestClient,
+        ]),
       );
       if (visionos != null) {
         // ignore: avoid_print
@@ -154,7 +143,9 @@ class YtStreamResolver implements AudioStreamResolver {
       );
       if (direct != null) {
         // ignore: avoid_print
-        print('[LumaStream] Fallback InnerTube ANDROID for $videoId: total=${direct.totalBytes}');
+        print(
+          '[LumaStream] Fallback InnerTube ANDROID for $videoId: total=${direct.totalBytes}',
+        );
         _cache[videoId] = direct;
         return direct;
       }
@@ -265,7 +256,9 @@ class YtStreamResolver implements AudioStreamResolver {
     }
   }
 
-  Future<ResolvedAudioStream?> _resolveViaInnerTubeAndroid(String videoId) async {
+  Future<ResolvedAudioStream?> _resolveViaInnerTubeAndroid(
+    String videoId,
+  ) async {
     final response = await _dio.post<Map<String, dynamic>>(
       _playerUrl,
       data: {
@@ -306,14 +299,11 @@ class YtStreamResolver implements AudioStreamResolver {
     final adaptive = data['streamingData']?['adaptiveFormats'];
     if (adaptive is! List || adaptive.isEmpty) return null;
 
-    final audioFormats = adaptive
-        .whereType<Map<String, dynamic>>()
-        .where((f) {
-          final mime = (f['mimeType'] as String? ?? '').toLowerCase();
-          final url = f['url'] as String?;
-          return mime.startsWith('audio/') && url != null && url.isNotEmpty;
-        })
-        .toList();
+    final audioFormats = adaptive.whereType<Map<String, dynamic>>().where((f) {
+      final mime = (f['mimeType'] as String? ?? '').toLowerCase();
+      final url = f['url'] as String?;
+      return mime.startsWith('audio/') && url != null && url.isNotEmpty;
+    }).toList();
 
     if (audioFormats.isEmpty) return null;
 
@@ -337,8 +327,11 @@ class YtStreamResolver implements AudioStreamResolver {
     });
 
     final mp4Formats = audioFormats
-        .where((f) =>
-            (f['mimeType'] as String? ?? '').toLowerCase().contains('audio/mp4'))
+        .where(
+          (f) => (f['mimeType'] as String? ?? '').toLowerCase().contains(
+            'audio/mp4',
+          ),
+        )
         .toList();
 
     final chosen = Platform.isIOS && mp4Formats.isNotEmpty

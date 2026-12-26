@@ -322,7 +322,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                             ? null
                             : () => ref
                                 .read(audioHandlerProvider)
-                                .playTracks(tracks, startIndex: 0),
+                                .playTracks(
+                                  tracks,
+                                  startIndex: 0,
+                                  playlistId: playlist.id,
+                                ),
                         icon: const Icon(Icons.play_arrow_rounded),
                         label: Text(l10n.play),
                       ),
@@ -335,7 +339,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                   ..shuffle(Random());
                                 ref
                                     .read(audioHandlerProvider)
-                                    .playTracks(shuffled, startIndex: 0);
+                                    .playTracks(
+                                      shuffled,
+                                      startIndex: 0,
+                                      playlistId: playlist.id,
+                                    );
                               },
                         icon: const Icon(Icons.shuffle_rounded, size: 18),
                         label: Text(l10n.playlistShuffle),
@@ -398,7 +406,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     onLowConfidenceTap: () => _showReplaceTrackSheet(track),
                     onTap: () => ref
                         .read(audioHandlerProvider)
-                        .playTracks(tracks, startIndex: index),
+                        .playTracks(
+                          tracks,
+                          startIndex: index,
+                          playlistId: playlist.id,
+                        ),
                     extraActions: [
                       PopupMenuButton<String>(
                         icon: const Icon(

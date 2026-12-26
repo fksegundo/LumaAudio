@@ -11,18 +11,41 @@ import '../player/mini_player.dart';
 import 'desktop_player_bar.dart';
 import 'desktop_sidebar.dart';
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   static const double desktopBreakpoint = 840;
 
   final StatefulNavigationShell navigationShell;
 
   const AppShell({super.key, required this.navigationShell});
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  final List<int> _branchHistory = [];
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+
   void _onTap(int index) {
-    navigationShell.goBranch(
-      index,
-      initialLocation: index == navigationShell.currentIndex,
-    );
+    final current = navigationShell.currentIndex;
+    if (index != current) _branchHistory.add(current);
+    navigationShell.goBranch(index, initialLocation: index == current);
+  }
+
+  void _goBack() {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+      return;
+    }
+    while (_branchHistory.isNotEmpty) {
+      final previous = _branchHistory.removeLast();
+      if (previous != navigationShell.currentIndex) {
+        navigationShell.goBranch(previous);
+        return;
+      }
+    }
+    if (navigationShell.currentIndex != 0) navigationShell.goBranch(0);
   }
 
   bool _isTextInputFocused() {
@@ -34,32 +57,40 @@ class AppShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     ref.listen<AsyncValue<String?>>(playerErrorProvider, (prev, next) {
       final err = next.value;
       if (err != null && err.isNotEmpty && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err)));
       }
     });
 
     final l10n = AppLocalizations.of(context);
     ref.listen(appUpdateInfoProvider, (_, next) {
       final update = next.asData?.value;
-      if (update == null || !update.isUpdateAvailable || !context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(l10n.settingsUpdateAvailableTitle(update.latestVersion)),
-        action: SnackBarAction(label: l10n.settingsTitle, onPressed: () {
-          if (context.mounted) context.push('/settings');
-        }),
-      ));
+      if (update == null || !update.isUpdateAvailable || !context.mounted)
+        return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.settingsUpdateAvailableTitle(update.latestVersion),
+          ),
+          action: SnackBarAction(
+            label: l10n.settingsTitle,
+            onPressed: () {
+              if (context.mounted) context.push('/settings');
+            },
+          ),
+        ),
+      );
     });
     final handler = ref.read(audioHandlerProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isDesktopLayout = constraints.maxWidth >= desktopBreakpoint;
+        final isDesktopLayout =
+            constraints.maxWidth >= AppShell.desktopBreakpoint;
         if (!isDesktopLayout) {
           return Scaffold(
             body: Column(
@@ -105,68 +136,92 @@ class AppShell extends ConsumerWidget {
         }
 
         // Desktop responsive layout with sidebar, bottom player bar, and shortcuts.
-        return CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            const SingleActivator(LogicalKeyboardKey.space): () {
-              if (_isTextInputFocused()) return;
-              final playing = ref.read(isPlayingProvider).value ?? false;
-              if (playing) {
-                handler.pause();
-              } else {
-                handler.play();
-              }
-            },
-            const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
-                handler.skipToNext,
-            const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
-                handler.skipToPrevious,
-            const SingleActivator(LogicalKeyboardKey.keyM): () {
-              if (_isTextInputFocused()) return;
-              handler.setVolume(handler.volume > 0 ? 0.0 : 1.0);
-            },
-            const SingleActivator(LogicalKeyboardKey.arrowUp, control: true):
-                () => handler.setVolume(handler.volume + 0.1),
-            const SingleActivator(LogicalKeyboardKey.arrowDown, control: true):
-                () => handler.setVolume(handler.volume - 0.1),
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+        final bindings = <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.space): () {
+            final playing = ref.read(isPlayingProvider).value ?? false;
+            if (playing) {
+              handler.pause();
+            } else {
+              handler.play();
+            }
+          },
+          const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
+              handler.skipToNext,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
+              handler.skipToPrevious,
+          const SingleActivator(LogicalKeyboardKey.keyM): () =>
+              handler.setVolume(handler.volume > 0 ? 0.0 : 1.0),
+          const SingleActivator(
+            LogicalKeyboardKey.arrowUp,
+            control: true,
+          ): () =>
+              handler.setVolume(handler.volume + 0.1),
+          const SingleActivator(
+            LogicalKeyboardKey.arrowDown,
+            control: true,
+          ): () =>
+              handler.setVolume(handler.volume - 0.1),
+        };
+        const searchShortcut = SingleActivator(
+          LogicalKeyboardKey.keyK,
+          control: true,
+        );
+        return Focus(
+          autofocus: true,
+          onKeyEvent: (_, event) {
+            final keyboard = HardwareKeyboard.instance;
+            if (searchShortcut.accepts(event, keyboard)) {
               _onTap(1);
               ref.read(searchFocusTickProvider.notifier).requestFocus();
-            },
+              return KeyEventResult.handled;
+            }
+            // Let text fields receive spaces, letters and editing shortcuts.
+            if (_isTextInputFocused()) return KeyEventResult.ignored;
+            for (final entry in bindings.entries) {
+              if (entry.key.accepts(event, keyboard)) {
+                entry.value();
+                return KeyEventResult.handled;
+              }
+            }
+            return KeyEventResult.ignored;
           },
-          child: Focus(
-            autofocus: true,
-            child: Scaffold(
-              body: Column(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        DesktopSidebar(
-                          currentIndex: navigationShell.currentIndex,
-                          onSelectBranch: _onTap,
+          child: Scaffold(
+            body: Column(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      DesktopSidebar(
+                        currentIndex: navigationShell.currentIndex,
+                        onSelectBranch: _onTap,
+                      ),
+                      const VerticalDivider(
+                        width: 1,
+                        thickness: 0.7,
+                        color: LumaColors.divider,
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _DesktopTopBar(
+                              currentIndex: navigationShell.currentIndex,
+                              onOpenSearch: () => _onTap(1),
+                              onBack:
+                                  GoRouter.of(context).canPop() ||
+                                      _branchHistory.isNotEmpty ||
+                                      navigationShell.currentIndex != 0
+                                  ? _goBack
+                                  : null,
+                            ),
+                            Expanded(child: navigationShell),
+                          ],
                         ),
-                        const VerticalDivider(
-                          width: 1,
-                          thickness: 0.7,
-                          color: LumaColors.divider,
-                        ),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _DesktopTopBar(
-                                currentIndex: navigationShell.currentIndex,
-                                onOpenSearch: () => _onTap(1),
-                              ),
-                              Expanded(child: navigationShell),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const DesktopPlayerBar(),
-                ],
-              ),
+                ),
+                const DesktopPlayerBar(),
+              ],
             ),
           ),
         );
@@ -178,10 +233,12 @@ class AppShell extends ConsumerWidget {
 class _DesktopTopBar extends ConsumerStatefulWidget {
   final int currentIndex;
   final VoidCallback onOpenSearch;
+  final VoidCallback? onBack;
 
   const _DesktopTopBar({
     required this.currentIndex,
     required this.onOpenSearch,
+    required this.onBack,
   });
 
   @override
@@ -226,7 +283,7 @@ class _DesktopTopBarState extends ConsumerState<_DesktopTopBar> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final canPop = context.canPop();
+    final canPop = widget.onBack != null;
 
     ref.listen<int>(searchFocusTickProvider, (_, _) {
       if (mounted) {
@@ -248,149 +305,160 @@ class _DesktopTopBarState extends ConsumerState<_DesktopTopBar> {
       }
     });
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onPanStart: (_) => DesktopWindowChannel.startDrag(),
-      onDoubleTap: DesktopWindowChannel.toggleMaximize,
-      child: Container(
-        height: 54,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: const BoxDecoration(
-          color: LumaColors.background,
-          border: Border(bottom: BorderSide(color: LumaColors.divider, width: 0.5)),
+    return Container(
+      height: 54,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(
+        color: LumaColors.background,
+        border: Border(
+          bottom: BorderSide(color: LumaColors.divider, width: 0.5),
         ),
-        child: Row(
-          children: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.chevron_left_rounded,
-                color: canPop ? LumaColors.textPrimary : LumaColors.textMuted,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (DesktopWindowChannel.isSupported)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (_) => DesktopWindowChannel.startDrag(),
+                onDoubleTap: DesktopWindowChannel.toggleMaximize,
               ),
-              onPressed: canPop ? () => context.pop() : null,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.only(left: 14, right: 8),
-                    decoration: BoxDecoration(
-                      color: LumaColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: _focusNode.hasFocus
-                            ? LumaColors.accent.withValues(alpha: 0.7)
-                            : LumaColors.divider,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.search_rounded,
-                          size: 17,
+          Row(
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.chevron_left_rounded,
+                  color: canPop ? LumaColors.textPrimary : LumaColors.textMuted,
+                ),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: widget.onBack,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.only(left: 14, right: 8),
+                      decoration: BoxDecoration(
+                        color: LumaColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
                           color: _focusNode.hasFocus
-                              ? LumaColors.accent
-                              : LumaColors.textSecondary,
+                              ? LumaColors.accent.withValues(alpha: 0.7)
+                              : LumaColors.divider,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            onChanged: _onChanged,
-                            onSubmitted: _onSubmitted,
-                            onTap: () {
-                              if (widget.currentIndex != 1) {
-                                widget.onOpenSearch();
-                              }
-                            },
-                            textInputAction: TextInputAction.search,
-                            style: const TextStyle(
-                              color: LumaColors.textPrimary,
-                              fontSize: 13.5,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: l10n.searchHint,
-                              hintStyle: const TextStyle(
-                                color: LumaColors.textSecondary,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.search_rounded,
+                            size: 17,
+                            color: _focusNode.hasFocus
+                                ? LumaColors.accent
+                                : LumaColors.textSecondary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              onChanged: _onChanged,
+                              onSubmitted: _onSubmitted,
+                              onTap: () {
+                                if (widget.currentIndex != 1) {
+                                  widget.onOpenSearch();
+                                }
+                              },
+                              textInputAction: TextInputAction.search,
+                              style: const TextStyle(
+                                color: LumaColors.textPrimary,
                                 fontSize: 13.5,
                               ),
-                              isDense: true,
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-                        ),
-                        if (_controller.text.isNotEmpty)
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 26,
-                              minHeight: 26,
-                            ),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: 16,
-                              color: LumaColors.textSecondary,
-                            ),
-                            onPressed: () {
-                              _controller.clear();
-                              _onChanged('');
-                              _focusNode.requestFocus();
-                            },
-                          )
-                        else
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.06),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: const Text(
-                              'Ctrl+K',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: LumaColors.textMuted,
-                                fontWeight: FontWeight.w600,
+                              decoration: InputDecoration(
+                                hintText: l10n.searchHint,
+                                hintStyle: const TextStyle(
+                                  color: LumaColors.textSecondary,
+                                  fontSize: 13.5,
+                                ),
+                                isDense: true,
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.zero,
                               ),
                             ),
                           ),
-                      ],
+                          if (_controller.text.isNotEmpty)
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 26,
+                                minHeight: 26,
+                              ),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: LumaColors.textSecondary,
+                              ),
+                              onPressed: () {
+                                _controller.clear();
+                                _onChanged('');
+                                _focusNode.requestFocus();
+                              },
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: const Text(
+                                'Ctrl+K',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: LumaColors.textMuted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (DesktopWindowChannel.isSupported) ...[
-              const SizedBox(width: 12),
-              _WindowControlButton(
-                icon: Icons.remove_rounded,
-                onTap: DesktopWindowChannel.minimize,
-              ),
-              _WindowControlButton(
-                icon: Icons.crop_square_rounded,
-                iconSize: 15,
-                onTap: DesktopWindowChannel.toggleMaximize,
-              ),
-              _WindowControlButton(
-                icon: Icons.close_rounded,
-                isClose: true,
-                onTap: DesktopWindowChannel.close,
-              ),
+              if (DesktopWindowChannel.isSupported) ...[
+                const SizedBox(width: 12),
+                _WindowControlButton(
+                  icon: Icons.remove_rounded,
+                  onTap: DesktopWindowChannel.minimize,
+                ),
+                _WindowControlButton(
+                  icon: Icons.crop_square_rounded,
+                  iconSize: 15,
+                  onTap: DesktopWindowChannel.toggleMaximize,
+                ),
+                _WindowControlButton(
+                  icon: Icons.close_rounded,
+                  isClose: true,
+                  onTap: DesktopWindowChannel.close,
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -431,8 +499,8 @@ class _WindowControlButtonState extends State<_WindowControlButton> {
           decoration: BoxDecoration(
             color: _hovered
                 ? (widget.isClose
-                    ? const Color(0xFFE11D48)
-                    : Colors.white.withValues(alpha: 0.1))
+                      ? const Color(0xFFE11D48)
+                      : Colors.white.withValues(alpha: 0.1))
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),

@@ -23,26 +23,80 @@ class YtmInnerTubeClient implements MusicSearchClient {
   final YoutubeExplode? _fallbackYt;
 
   YtmInnerTubeClient({Dio? dio, this._fallbackYt})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                headers: const {
-                  'User-Agent':
-                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                  'Content-Type': 'application/json',
-                  'Origin': 'https://music.youtube.com',
-                  'Referer': 'https://music.youtube.com/',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 15),
+              headers: const {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                'Content-Type': 'application/json',
+                'Origin': 'https://music.youtube.com',
+                'Referer': 'https://music.youtube.com/',
+              },
+            ),
+          );
 
   @override
   Future<List<TrackModel>> searchSongs(String query, {int limit = 15}) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
 
+    final songs = await _searchCatalogSongs(trimmed, limit: limit);
+    return songs.isNotEmpty ? songs : _fallbackSearch(trimmed, limit: limit);
+  }
+
+  /// Interactive search shows catalog songs by default. An explicit video URL
+  /// or enabled video preference can return individual recordings.
+  Future<List<TrackModel>> searchRecordings(
+    String query, {
+    int limit = 20,
+    bool includeVideos = false,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty || limit <= 0) return [];
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        (uri.host == 'youtu.be' ||
+            uri.host == 'youtube.com' ||
+            uri.host.endsWith('.youtube.com'))) {
+      final id = VideoId.parseVideoId(trimmed);
+      if (id != null) return _lookupVideo(id);
+    }
+    if (!includeVideos) return _searchCatalogSongs(trimmed, limit: limit);
+    final results = await Future.wait([
+      _searchCatalogSongs(trimmed, limit: limit),
+      _fallbackSearch(trimmed, limit: limit),
+    ]);
+    return mergeRecordings(results[0], results[1], limit: limit);
+  }
+
+  static List<TrackModel> mergeRecordings(
+    List<TrackModel> songs,
+    List<TrackModel> videos, {
+    required int limit,
+  }) {
+    final seen = <String>{};
+    final merged = <TrackModel>[];
+    // Keep song matches prominent and reserve space for live and alternate uploads.
+    for (var i = 0; i < songs.length || i < videos.length; i++) {
+      for (final item in [
+        if (i < songs.length) songs[i],
+        if (i < videos.length) videos[i],
+      ]) {
+        if (merged.length >= limit) return merged;
+        if (seen.add(item.id)) merged.add(item);
+      }
+    }
+    return merged;
+  }
+
+  Future<List<TrackModel>> _searchCatalogSongs(
+    String trimmed, {
+    required int limit,
+  }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         _searchUrl,
@@ -71,7 +125,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
       // Fall through to youtube_explode_dart search.
     }
 
-    return _fallbackSearch(trimmed, limit: limit);
+    return [];
   }
 
   Future<List<AlbumModel>> searchAlbums(String query, {int limit = 15}) async {
@@ -145,7 +199,10 @@ class YtmInnerTubeClient implements MusicSearchClient {
     }
   }
 
-  Future<List<ArtistModel>> searchArtists(String query, {int limit = 15}) async {
+  Future<List<ArtistModel>> searchArtists(
+    String query, {
+    int limit = 15,
+  }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
 
@@ -218,15 +275,19 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final data = response.data;
       if (data == null) return null;
 
-      final header = _findFirstMap(data, 'musicResponsiveHeaderRenderer') ??
+      final header =
+          _findFirstMap(data, 'musicResponsiveHeaderRenderer') ??
           _findFirstMap(data, 'musicDetailHeaderRenderer');
-      final title = _joinRuns((header?['title']?['runs'] as List?) ?? const []).trim();
+      final title = _joinRuns((header?['title']?['runs'] as List?) ?? const [])
+          .trim();
       final strapParts = _splitMetaRuns(
         (header?['straplineTextOne']?['runs'] as List?) ??
             (header?['subtitle']?['runs'] as List?) ??
             const [],
       );
-      final subParts = _splitMetaRuns((header?['subtitle']?['runs'] as List?) ?? const []);
+      final subParts = _splitMetaRuns(
+        (header?['subtitle']?['runs'] as List?) ?? const [],
+      );
       String artist = strapParts.isNotEmpty
           ? strapParts.first
           : (subParts.length > 1 ? subParts[1] : 'Artista desconhecido');
@@ -251,7 +312,9 @@ class YtmInnerTubeClient implements MusicSearchClient {
         if (raw != null && seen.add(raw.id)) {
           tracks.add(
             raw.copyWith(
-              artist: raw.artist == 'Artista desconhecido' ? artist : raw.artist,
+              artist: raw.artist == 'Artista desconhecido'
+                  ? artist
+                  : raw.artist,
               album: title.isNotEmpty ? title : raw.album,
               thumbnailUrl: raw.thumbnailUrl ?? thumbUrl,
             ),
@@ -293,13 +356,15 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final data = response.data;
       if (data == null) return null;
 
-      final header = _findFirstMap(data, 'musicImmersiveHeaderRenderer') ??
+      final header =
+          _findFirstMap(data, 'musicImmersiveHeaderRenderer') ??
           _findFirstMap(data, 'musicVisualHeaderRenderer');
-      final name = _joinRuns((header?['title']?['runs'] as List?) ?? const []).trim();
+      final name = _joinRuns((header?['title']?['runs'] as List?) ?? const [])
+          .trim();
       final sub = _joinRuns(
         (header?['monthlyListenerCount']?['runs'] as List?) ??
-            (header?['subscriptionButton']?['subscribeButtonRenderer']
-                    ?['subscriberCountText']?['runs'] as List?) ??
+            (header?['subscriptionButton']?['subscribeButtonRenderer']?['subscriberCountText']?['runs']
+                as List?) ??
             const [],
       ).trim();
       final thumbUrl = _extractBestThumbnail(header?['thumbnail']);
@@ -318,8 +383,8 @@ class YtmInnerTubeClient implements MusicSearchClient {
 
       if (topSongs.length < 10) {
         final shelf = _findFirstMap(data, 'musicShelfRenderer');
-        final moreBrowseId = shelf?['bottomEndpoint']?['browseEndpoint']
-            ?['browseId'] as String?;
+        final moreBrowseId =
+            shelf?['bottomEndpoint']?['browseEndpoint']?['browseId'] as String?;
         if (moreBrowseId != null && moreBrowseId.isNotEmpty) {
           try {
             final moreResponse = await _dio.post<Map<String, dynamic>>(
@@ -363,7 +428,8 @@ class YtmInnerTubeClient implements MusicSearchClient {
           final candidatePrimary = normalizeArtistName(
             extractPrimaryArtist(track.artist),
           );
-          final matches = candidateArtist.contains(normalizedArtist) ||
+          final matches =
+              candidateArtist.contains(normalizedArtist) ||
               normalizedArtist.contains(candidatePrimary);
           if (matches && seenSongs.add(track.id)) {
             topSongs.add(track);
@@ -382,8 +448,12 @@ class YtmInnerTubeClient implements MusicSearchClient {
         if (id == null || !id.startsWith('MPREb_') || !seenAlbums.add(id)) {
           continue;
         }
-        final albumTitle = _joinRuns((card['title']?['runs'] as List?) ?? const []).trim();
-        final subtitleParts = _splitMetaRuns((card['subtitle']?['runs'] as List?) ?? const []);
+        final albumTitle = _joinRuns(
+          (card['title']?['runs'] as List?) ?? const [],
+        ).trim();
+        final subtitleParts = _splitMetaRuns(
+          (card['subtitle']?['runs'] as List?) ?? const [],
+        );
         String? year;
         for (final p in subtitleParts) {
           if (RegExp(r'^\d{4}$').hasMatch(p)) year = p;
@@ -584,9 +654,8 @@ class YtmInnerTubeClient implements MusicSearchClient {
   static String? _extractVideoIdFromOverlay(dynamic overlay) {
     if (overlay is! Map<String, dynamic>) return null;
     try {
-      final playEndpoint = overlay['musicItemThumbnailOverlayRenderer']
-          ['content']['musicPlayButtonRenderer']['playNavigationEndpoint']
-          ['watchEndpoint'];
+      final playEndpoint =
+          overlay['musicItemThumbnailOverlayRenderer']['content']['musicPlayButtonRenderer']['playNavigationEndpoint']['watchEndpoint'];
       if (playEndpoint is Map<String, dynamic>) {
         return playEndpoint['videoId'] as String?;
       }
@@ -651,8 +720,9 @@ class YtmInnerTubeClient implements MusicSearchClient {
   static String? _extractBestThumbnail(dynamic thumbnail) {
     if (thumbnail is! Map<String, dynamic>) return null;
     try {
-      final list = thumbnail['musicThumbnailRenderer']['thumbnail']
-          ['thumbnails'] as List<dynamic>;
+      final list =
+          thumbnail['musicThumbnailRenderer']['thumbnail']['thumbnails']
+              as List<dynamic>;
       if (list.isEmpty) return null;
       Map<String, dynamic>? best;
       var bestWidth = -1;
@@ -673,6 +743,29 @@ class YtmInnerTubeClient implements MusicSearchClient {
     }
   }
 
+  Future<List<TrackModel>> _lookupVideo(String id) async {
+    final ownsClient = _fallbackYt == null;
+    final yt = _fallbackYt ?? YoutubeExplode();
+    try {
+      final video = await yt.videos
+          .get(id)
+          .timeout(const Duration(seconds: 12));
+      return [_videoTrack(video)];
+    } catch (_) {
+      return [];
+    } finally {
+      if (ownsClient) yt.close();
+    }
+  }
+
+  static TrackModel _videoTrack(Video video) => TrackModel(
+    id: video.id.value,
+    title: video.title,
+    artist: video.author,
+    durationMs: video.duration?.inMilliseconds ?? 0,
+    thumbnailUrl: video.thumbnails.highResUrl,
+  );
+
   Future<List<TrackModel>> _fallbackSearch(
     String query, {
     required int limit,
@@ -680,16 +773,10 @@ class YtmInnerTubeClient implements MusicSearchClient {
     final ownsClient = _fallbackYt == null;
     final yt = _fallbackYt ?? YoutubeExplode();
     try {
-      final videos = await yt.search.search(query);
-      return videos.take(limit).map((video) {
-        return TrackModel(
-          id: video.id.value,
-          title: video.title,
-          artist: video.author,
-          durationMs: video.duration?.inMilliseconds ?? 0,
-          thumbnailUrl: video.thumbnails.highResUrl,
-        );
-      }).toList();
+      final videos = await yt.search
+          .search(query)
+          .timeout(const Duration(seconds: 12));
+      return videos.take(limit).map(_videoTrack).toList();
     } catch (_) {
       return [];
     } finally {

@@ -48,41 +48,55 @@ Espero que goste!
     expect(parsed!['headline'], 'Mix da noite');
   });
 
-  test('prioritizes free Gemma models and falls back on 429', () async {
+  test(
+    'uses the free router directly and records its selected model',
+    () async {
+      final adapter = _SequenceAdapter([
+        (
+          200,
+          {
+            'model': 'provider/routed-model:free',
+            'choices': [
+              {
+                'message': {'content': '{"ok": true, "headline": "Para você"}'},
+              },
+            ],
+          },
+        ),
+      ]);
+      final dio = Dio(BaseOptions(validateStatus: (_) => true))
+        ..httpClientAdapter = adapter;
+
+      final client = OpenRouterClient(dio: dio, apiKey: 'test-key');
+      final result = await client.completeJson(
+        systemPrompt: 'sys',
+        userPrompt: 'user',
+      );
+
+      expect(result['ok'], isTrue);
+      expect(client.lastUsedModel, 'provider/routed-model:free');
+      expect(adapter.requestedModels, ['openrouter/free']);
+    },
+  );
+
+  test('propagates router errors without trying other models', () async {
     final adapter = _SequenceAdapter([
-      (429, {'error': {'message': 'rate limited'}}),
-      (429, {'error': {'message': 'rate limited'}}),
       (
-        200,
+        429,
         {
-          'model': 'openrouter/free',
-          'choices': [
-            {
-              'message': {'content': '{"ok": true, "headline": "Para você"}'},
-            },
-          ],
+          'error': {'message': 'rate limited'},
         },
       ),
     ]);
     final dio = Dio(BaseOptions(validateStatus: (_) => true))
       ..httpClientAdapter = adapter;
-
     final client = OpenRouterClient(dio: dio, apiKey: 'test-key');
-    final result = await client.completeJson(
-      systemPrompt: 'sys',
-      userPrompt: 'user',
-    );
 
-    expect(result['ok'], isTrue);
-    expect(client.lastUsedModel, 'openrouter/free');
-    expect(
-      adapter.requestedModels,
-      [
-        'google/gemma-4-26b-a4b-it:free',
-        'google/gemma-4-31b-it:free',
-        'openrouter/free',
-      ],
+    await expectLater(
+      client.completeJson(systemPrompt: 'sys', userPrompt: 'user'),
+      throwsA(isA<StateError>()),
     );
+    expect(adapter.requestedModels, ['openrouter/free']);
   });
 
   test('refuses to call OpenRouter when API key is empty', () async {

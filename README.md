@@ -31,6 +31,10 @@ Check [GitHub Releases](https://github.com/fksegundo/LumaAudio/releases/latest) 
   <img src="docs/screenshots/desktop-home.png" width="760" alt="LumaAudio Desktop Home" />
 </p>
 
+| Official Video + Synced Lyrics | Official Video + Lyrics & Translation |
+|:---:|:---:|
+| <img src="docs/screenshots/desktop-video-lyrics.jpg" width="375" alt="LumaAudio Desktop Video with Synced Lyrics" /> | <img src="docs/screenshots/desktop-video-translation.jpg" width="375" alt="LumaAudio Desktop Video with Lyrics and Translation" /> |
+
 ### Mobile (Android)
 
 | Home | Now Playing | Synced Karaoke |
@@ -52,7 +56,9 @@ Check [GitHub Releases](https://github.com/fksegundo/LumaAudio/releases/latest) 
 - **Highest-quality streaming & offline downloads**: Prefers the highest available audio bitrate per platform (Opus/WebM, OGG, or AAC/M4A on Android; M4A/AAC on iOS) with atomic `.part` downloads, Wi-Fi-only gating, and live percentage/size progress.
 - **Multilingual (i18n)**: Follows the device language automatically with **English**, **Portuguese**, and **Spanish** translations — falling back to **English** for any other locale.
 - **Artist & album pages**: Spotify-style artist pages featuring Top 10 popular tracks, full albums/singles grid, follow/favorite toggles, and quick navigation from Player, Home, Search, Albums, and Stats.
-- **Bilingual karaoke** — Tap the translation icon on synced lyrics to open a translated LRC. On Android and iOS, you can also translate locally into the app language using Google ML Kit. If detection struggles with a multilingual song, select the original language in the dialog. The first language download needs internet. No OpenRouter key is required.
+- **Desktop now playing** — Open the expanded player to switch between artwork and available video, with synchronized lyrics or the queue in a side panel.
+- **Android Auto & voice** — Browse offline tracks, favorites, recent plays and playlists in Android Auto, or request music through Android media voice search.
+- **Bilingual karaoke** — Tap the translation icon to translate lyrics into the app language. OpenRouter is used when AI is enabled and configured, with MyMemory, public LibreTranslate servers, and on-device Google ML Kit (Android/iOS) as fallbacks.
 - **Optional video** — Tap the screen icon on Android or iOS to request a video-only stream for the current online track. The original audio stays in control. Availability depends on the source. Closing the player or changing tracks resets the choice.
 - **HD artwork**: Automatic resolution upgrades for covers across the player, artist heroes, lockscreen, and Bluetooth displays with safe fallbacks.
 - **Listening statistics**: Monthly, annual and all-time summaries showing total listening time, play counts, top artists, top tracks, and peak listening hours.

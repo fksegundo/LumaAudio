@@ -30,6 +30,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   List<AlbumModel> _albums = const [];
   List<ArtistModel> _artists = const [];
   bool _loading = false;
+  int _searchRequest = 0;
   String? _error;
 
   @override
@@ -53,6 +54,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _onQueryChanged(String query) {
     _debounce?.cancel();
+    _searchRequest++;
     if (query.trim().isEmpty) {
       setState(() {
         _songs = const [];
@@ -71,6 +73,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Future<void> _runSearch(String query) async {
     if (query.isEmpty) return;
+    final request = ++_searchRequest;
     setState(() {
       _loading = true;
       _error = null;
@@ -78,10 +81,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     try {
       final browse = ref.read(ytmBrowseClientProvider);
       if (_tab == _SearchTab.songs) {
-        final results = await ref
-            .read(ytmSearchClientProvider)
-            .searchSongs(query, limit: 20);
-        if (mounted && _controller.text.trim() == query) {
+        final results = await browse.searchRecordings(
+          query,
+          limit: 20,
+          includeVideos: ref.read(searchIncludeVideosProvider).value ?? false,
+        );
+        if (mounted &&
+            request == _searchRequest &&
+            _controller.text.trim() == query) {
           setState(() {
             _songs = results;
             _loading = false;
@@ -89,7 +96,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         }
       } else if (_tab == _SearchTab.albums) {
         final results = await browse.searchAlbums(query, limit: 20);
-        if (mounted && _controller.text.trim() == query) {
+        if (mounted &&
+            request == _searchRequest &&
+            _controller.text.trim() == query) {
           setState(() {
             _albums = results;
             _loading = false;
@@ -97,7 +106,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         }
       } else {
         final results = await browse.searchArtists(query, limit: 20);
-        if (mounted && _controller.text.trim() == query) {
+        if (mounted &&
+            request == _searchRequest &&
+            _controller.text.trim() == query) {
           setState(() {
             _artists = results;
             _loading = false;
@@ -105,7 +116,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && request == _searchRequest) {
         final l10n = AppLocalizations.of(context);
         setState(() {
           _error = l10n.searchError(e.toString());
@@ -117,6 +128,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _switchTab(_SearchTab tab) {
     if (_tab == tab) return;
+    _debounce?.cancel();
+    _searchRequest++;
     setState(() => _tab = tab);
     final q = _controller.text.trim();
     if (q.isNotEmpty) {
@@ -134,8 +147,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           children: [
             ListTile(
               leading: TrackArtwork(url: track.thumbnailUrl, size: 42),
-              title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                track.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const Divider(height: 1),
             ListTile(
@@ -217,8 +238,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               extraActions: [
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints(minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
                   padding: const EdgeInsets.all(4),
                   icon: const Icon(
                     Icons.more_vert_rounded,
@@ -357,6 +380,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final l10n = AppLocalizations.of(context);
     final isDesktop = MediaQuery.of(context).size.width >= 840;
 
+    ref.listen(searchIncludeVideosProvider, (previous, next) {
+      if (_tab == _SearchTab.songs &&
+          (previous?.value ?? false) != (next.value ?? false) &&
+          _controller.text.trim().isNotEmpty) {
+        _onQueryChanged(_controller.text);
+      }
+    });
     ref.listen<String>(searchQueryProvider, (_, next) {
       if (_controller.text != next) {
         _controller.value = TextEditingValue(

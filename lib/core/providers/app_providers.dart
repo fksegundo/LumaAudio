@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
@@ -47,8 +48,10 @@ final lyricsClientProvider = Provider<LyricsClient>((ref) {
   return LyricsClient(repository: ref.watch(libraryRepositoryProvider));
 });
 
-final trackLyricsProvider =
-    FutureProvider.family<LyricsData?, TrackModel>((ref, track) {
+final trackLyricsProvider = FutureProvider.family<LyricsData?, TrackModel>((
+  ref,
+  track,
+) {
   return ref.watch(lyricsClientProvider).fetchLyrics(track);
 });
 
@@ -64,33 +67,42 @@ final favoriteAlbumsProvider = StreamProvider<List<AlbumModel>>((ref) {
   return ref.watch(libraryRepositoryProvider).watchFavoriteAlbums();
 });
 
-final isArtistFavoriteProvider =
-    StreamProvider.family<bool, String>((ref, artistId) {
+final isArtistFavoriteProvider = StreamProvider.family<bool, String>((
+  ref,
+  artistId,
+) {
   return ref.watch(libraryRepositoryProvider).watchIsArtistFavorite(artistId);
 });
 
-final isAlbumFavoriteProvider =
-    StreamProvider.family<bool, String>((ref, albumId) {
+final isAlbumFavoriteProvider = StreamProvider.family<bool, String>((
+  ref,
+  albumId,
+) {
   return ref.watch(libraryRepositoryProvider).watchIsAlbumFavorite(albumId);
 });
 
-final albumDetailProvider =
-    FutureProvider.family<AlbumDetailData?, String>((ref, browseId) {
+final albumDetailProvider = FutureProvider.family<AlbumDetailData?, String>((
+  ref,
+  browseId,
+) {
   return ref.watch(ytmBrowseClientProvider).getAlbumDetail(browseId);
 });
 
-final artistDetailProvider =
-    FutureProvider.family<ArtistDetailData?, String>((ref, browseId) {
+final artistDetailProvider = FutureProvider.family<ArtistDetailData?, String>((
+  ref,
+  browseId,
+) {
   return ref.watch(ytmBrowseClientProvider).getArtistDetail(browseId);
 });
 
 final artistDetailByNameProvider =
     FutureProvider.family<ArtistDetailData?, String>((ref, artistName) {
-  return ref.watch(ytmBrowseClientProvider).getArtistDetailByName(artistName);
-});
+      return ref
+          .watch(ytmBrowseClientProvider)
+          .getArtistDetailByName(artistName);
+    });
 
-final downloadTasksProvider =
-    StreamProvider<Map<String, DownloadTask>>((ref) {
+final downloadTasksProvider = StreamProvider<Map<String, DownloadTask>>((ref) {
   return ref.watch(downloadManagerProvider).tasksStream;
 });
 
@@ -100,16 +112,22 @@ final availableStatsMonthsProvider = FutureProvider<List<DateTime>>((ref) {
 
 final monthlyStatsProvider =
     StreamProvider.family<MonthlyListeningStats, DateTime?>((ref, month) {
-  return ref.watch(libraryRepositoryProvider).watchMonthlyStats(month);
-});
+      return ref.watch(libraryRepositoryProvider).watchMonthlyStats(month);
+    });
 
-final annualStatsProvider =
-    StreamProvider.family<MonthlyListeningStats, int>((ref, year) {
+final annualStatsProvider = StreamProvider.family<MonthlyListeningStats, int>((
+  ref,
+  year,
+) {
   return ref.watch(libraryRepositoryProvider).watchAnnualStats(year);
 });
 
 final poTokenBridgeProvider = Provider<PoTokenBridge>((ref) {
   return PoTokenBridge();
+});
+
+final searchIncludeVideosProvider = StreamProvider<bool>((ref) {
+  return ref.watch(libraryRepositoryProvider).watchSearchIncludeVideos();
 });
 
 final aiRecommendationsEnabledProvider = StreamProvider<bool>((ref) {
@@ -126,8 +144,9 @@ final aiConfiguredProvider = Provider<bool>((ref) {
   final enabled = ref.watch(aiRecommendationsEnabledProvider).value ?? false;
   if (!enabled) return false;
   final savedKey = (ref.watch(openRouterApiKeyProvider).value ?? '').trim();
-  final effectiveKey =
-      savedKey.isNotEmpty ? savedKey : OpenRouterClient.defaultApiKey.trim();
+  final effectiveKey = savedKey.isNotEmpty
+      ? savedKey
+      : OpenRouterClient.defaultApiKey.trim();
   return effectiveKey.isNotEmpty;
 });
 
@@ -139,7 +158,9 @@ final libraryBackupServiceProvider = Provider<LibraryBackupService>((ref) {
   return LibraryBackupService(ref.watch(libraryRepositoryProvider));
 });
 
-final localAudioImportServiceProvider = Provider<LocalAudioImportService>((ref) {
+final localAudioImportServiceProvider = Provider<LocalAudioImportService>((
+  ref,
+) {
   return LocalAudioImportService(ref.watch(libraryRepositoryProvider));
 });
 
@@ -149,17 +170,18 @@ final updateCheckerServiceProvider = Provider<UpdateCheckerService>((ref) {
     assetSuffix: Platform.isWindows
         ? '-windows-x64-setup.exe'
         : Platform.isLinux
-            ? '-linux-x64.AppImage'
-            : Platform.isMacOS
-                ? '-macos-universal.dmg'
-                : Platform.isAndroid
-                    ? '-universal.apk'
-                    : '-ios.ipa',
+        ? '-linux-x64.AppImage'
+        : Platform.isMacOS
+        ? '-macos-universal.dmg'
+        : Platform.isAndroid
+        ? '-universal.apk'
+        : '-ios.ipa',
   );
 });
 
-final localRecommendationEngineProvider =
-    Provider<LocalRecommendationEngine>((ref) {
+final localRecommendationEngineProvider = Provider<LocalRecommendationEngine>((
+  ref,
+) {
   return LocalRecommendationEngine(
     repository: ref.watch(libraryRepositoryProvider),
     musicSearch: ref.watch(ytmSearchClientProvider),
@@ -168,10 +190,10 @@ final localRecommendationEngineProvider =
 
 final localHomeRecommendationsProvider =
     FutureProvider<LocalHomeRecommendations>((ref) {
-  return ref
-      .watch(localRecommendationEngineProvider)
-      .buildHomeRecommendations();
-});
+      return ref
+          .watch(localRecommendationEngineProvider)
+          .buildHomeRecommendations();
+    });
 
 final appUpdateInfoProvider = FutureProvider<AppUpdateInfo?>((ref) {
   return ref.watch(updateCheckerServiceProvider).checkForUpdate();
@@ -179,12 +201,12 @@ final appUpdateInfoProvider = FutureProvider<AppUpdateInfo?>((ref) {
 
 final openRouterClientProvider = Provider<OpenRouterClient>((ref) {
   final repo = ref.watch(libraryRepositoryProvider);
-  return OpenRouterClient(
-    apiKeyProvider: repo.getOpenRouterApiKey,
-  );
+  return OpenRouterClient(apiKeyProvider: repo.getOpenRouterApiKey);
 });
 
-final aiRecommendationServiceProvider = Provider<AiRecommendationService>((ref) {
+final aiRecommendationServiceProvider = Provider<AiRecommendationService>((
+  ref,
+) {
   return AiRecommendationService(
     openRouter: ref.watch(openRouterClientProvider),
     musicSearch: ref.watch(ytmSearchClientProvider),
@@ -208,21 +230,23 @@ final aiHomeFeedProvider = FutureProvider<AiHomeFeed>((ref) {
 
 final playlistAiSuggestionsProvider =
     FutureProvider.family<List<TrackModel>, String>((ref, playlistId) {
-  final enabled = ref.watch(aiRecommendationsEnabledProvider).value ?? false;
-  if (!enabled) return Future.value(const []);
-  return ref
-      .watch(aiRecommendationServiceProvider)
-      .getPlaylistSuggestions(playlistId);
-});
+      final enabled =
+          ref.watch(aiRecommendationsEnabledProvider).value ?? false;
+      if (!enabled) return Future.value(const []);
+      return ref
+          .watch(aiRecommendationServiceProvider)
+          .getPlaylistSuggestions(playlistId);
+    });
 
 final playlistLocalSuggestionsProvider =
     FutureProvider.family<List<TrackModel>, String>((ref, playlistId) async {
-  final tracks =
-      await ref.watch(libraryRepositoryProvider).getPlaylistTracks(playlistId);
-  return ref
-      .watch(localRecommendationEngineProvider)
-      .getPlaylistSuggestions(tracks);
-});
+      final tracks = await ref
+          .watch(libraryRepositoryProvider)
+          .getPlaylistTracks(playlistId);
+      return ref
+          .watch(localRecommendationEngineProvider)
+          .getPlaylistSuggestions(tracks);
+    });
 
 final audioStreamResolverProvider = Provider<AudioStreamResolver>((ref) {
   final resolver = YtStreamResolver(
@@ -270,18 +294,23 @@ final playlistsProvider = StreamProvider<List<PlaylistModel>>((ref) {
   return ref.watch(libraryRepositoryProvider).watchPlaylists();
 });
 
-final playlistMosaicCoversProvider =
-    StreamProvider<Map<String, List<String>>>((ref) {
+final playlistMosaicCoversProvider = StreamProvider<Map<String, List<String>>>((
+  ref,
+) {
   return ref.watch(libraryRepositoryProvider).watchAllPlaylistMosaicCovers();
 });
 
-final playlistDetailProvider =
-    StreamProvider.family<PlaylistModel?, String>((ref, playlistId) {
+final playlistDetailProvider = StreamProvider.family<PlaylistModel?, String>((
+  ref,
+  playlistId,
+) {
   return ref.watch(libraryRepositoryProvider).watchPlaylistById(playlistId);
 });
 
-final playlistTracksProvider =
-    StreamProvider.family<List<TrackModel>, String>((ref, playlistId) {
+final playlistTracksProvider = StreamProvider.family<List<TrackModel>, String>((
+  ref,
+  playlistId,
+) {
   return ref.watch(libraryRepositoryProvider).watchPlaylistTracks(playlistId);
 });
 
@@ -293,12 +322,18 @@ final downloadedTracksProvider = StreamProvider<List<TrackModel>>((ref) {
   return ref.watch(libraryRepositoryProvider).watchDownloadedTracks();
 });
 
+final homeCatalogTracksProvider = StreamProvider<List<TrackModel>>((ref) {
+  return ref.watch(libraryRepositoryProvider).watchRecentTracks(limit: 500);
+});
+
 final recentTracksProvider = StreamProvider<List<TrackModel>>((ref) {
   return ref.watch(libraryRepositoryProvider).watchRecentTracks();
 });
 
-final trackByIdProvider =
-    StreamProvider.family<TrackModel?, String>((ref, trackId) {
+final trackByIdProvider = StreamProvider.family<TrackModel?, String>((
+  ref,
+  trackId,
+) {
   return ref.watch(libraryRepositoryProvider).watchTrack(trackId);
 });
 
@@ -319,6 +354,10 @@ final currentIndexProvider = StreamProvider<int>((ref) {
   return ref.watch(audioHandlerProvider).currentIndexStream;
 });
 
+final activePlaylistIdProvider = StreamProvider<String?>((ref) {
+  return ref.watch(audioHandlerProvider).activePlaylistIdStream;
+});
+
 final currentTrackProvider = Provider<TrackModel?>((ref) {
   final queue = ref.watch(currentQueueProvider).value ?? const [];
   final index = ref.watch(currentIndexProvider).value ?? -1;
@@ -328,6 +367,10 @@ final currentTrackProvider = Provider<TrackModel?>((ref) {
 
 final isPlayingProvider = StreamProvider<bool>((ref) {
   return ref.watch(audioHandlerProvider).playingStream;
+});
+
+final alternatePlaybackProvider = StreamProvider<bool>((ref) {
+  return ref.watch(audioHandlerProvider).alternatePlaybackStream;
 });
 
 final positionProvider = StreamProvider<Duration>((ref) {
@@ -381,8 +424,9 @@ class SearchQueryNotifier extends Notifier<String> {
   void setQuery(String value) => state = value;
 }
 
-final searchQueryProvider =
-    NotifierProvider<SearchQueryNotifier, String>(SearchQueryNotifier.new);
+final searchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
+  SearchQueryNotifier.new,
+);
 
 class SearchFocusTickNotifier extends Notifier<int> {
   @override
@@ -391,5 +435,6 @@ class SearchFocusTickNotifier extends Notifier<int> {
   void requestFocus() => state++;
 }
 
-final searchFocusTickProvider =
-    NotifierProvider<SearchFocusTickNotifier, int>(SearchFocusTickNotifier.new);
+final searchFocusTickProvider = NotifierProvider<SearchFocusTickNotifier, int>(
+  SearchFocusTickNotifier.new,
+);

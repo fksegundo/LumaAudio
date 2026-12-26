@@ -1,7 +1,3 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
-
 import '../../data/sources/lyrics_client.dart';
 import '../../services/lyrics_translation.dart';
 
@@ -37,83 +33,13 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     }
     final l10n = AppLocalizations.of(context);
     final lang = Localizations.localeOf(context).languageCode;
-    final mobile = Platform.isAndroid || Platform.isIOS;
-    String? sourceCode;
-    final machine = mobile
-        ? await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: Text(l10n.translateLyrics),
-              scrollable: true,
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.translationInfo),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: 'auto',
-                    decoration: InputDecoration(
-                      labelText: l10n.lyricsSourceLanguage,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'auto',
-                        child: Text(l10n.detectLanguage),
-                      ),
-                      for (final entry in const {
-                        'en': 'English',
-                        'pt': 'Português',
-                        'es': 'Español',
-                      }.entries)
-                        if (entry.key != lang)
-                          DropdownMenuItem(
-                            value: entry.key,
-                            child: Text(entry.value),
-                          ),
-                    ],
-                    onChanged: (value) =>
-                        sourceCode = value == 'auto' ? null : value,
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.commonCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(l10n.translationImport),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(l10n.translationLocal),
-                ),
-              ],
-            ),
-          )
-        : false;
-    if (machine == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final List<String> result;
-      if (machine) {
-        result = await translateOnDevice(
-          lines,
-          lang,
-          () => !mounted,
-          sourceCode: sourceCode,
-        );
-      } else {
-        final files = await FilePicker.pickFiles(type: FileType.any);
-        if (files.isEmpty || files.first.path == null) return;
-        final file = File(files.first.path!);
-        if (await file.length() > 1024 * 1024) throw const FormatException();
-        result = alignSubtitles(
-          lines,
-          LyricsClient.parseLrc(await file.readAsString()),
-        );
-      }
+      final repo = ref.read(libraryRepositoryProvider);
+      final aiEnabled = await repo.getAiRecommendationsEnabled();
+      if (!mounted) return;
+      final ai = aiEnabled ? ref.read(openRouterClientProvider) : null;
+      final result = await translateLyrics(lines, lang, () => !mounted, ai: ai);
       if (!mounted) return;
       if (!result.any((v) => v.isNotEmpty)) throw const FormatException();
       setState(() {
@@ -177,6 +103,14 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     final l10n = AppLocalizations.of(context);
     final lyricsAsync = ref.watch(trackLyricsProvider(widget.track));
     final position = ref.watch(positionProvider).value ?? Duration.zero;
+    final duration = ref.watch(durationProvider).value;
+    final alternatePlayback =
+        ref.watch(alternatePlaybackProvider).value ?? false;
+    final durationMismatch =
+        duration != null &&
+        duration > Duration.zero &&
+        widget.track.durationMs > 0 &&
+        (duration.inMilliseconds - widget.track.durationMs).abs() > 2000;
 
     return Container(
       decoration: BoxDecoration(
@@ -224,7 +158,10 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    l10n.lyricsUnavailable,
+                    LyricsClient.isAlternateRecording(widget.track)
+                        ? l10n.lyricsVersionUnavailable
+                        : l10n.lyricsUnavailable,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: LumaColors.textSecondary,
                       fontSize: 14,
@@ -235,6 +172,8 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
             );
           }
 
+          final uncertain =
+              lyrics.timingUncertain || durationMismatch || alternatePlayback;
           if (lyrics.isSynced) {
             if (_lastTrackId != widget.track.id) {
               _lastTrackId = widget.track.id;
@@ -257,33 +196,21 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: LumaColors.accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        l10n.lyricsSyncedBadge,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.9,
-                          color: LumaColors.accent,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        l10n.lyricsTapToSeek,
+                        lyrics.fromVideoCaptions
+                            ? l10n.lyricsVideoCaptions
+                            : uncertain
+                            ? l10n.lyricsApproximate
+                            : l10n.lyricsSyncedBadge,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: LumaColors.textMuted,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: uncertain
+                              ? LumaColors.warning
+                              : LumaColors.accent,
                         ),
                       ),
                     ),
@@ -308,6 +235,21 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                       ),
                   ],
                 ),
+                if (uncertain)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      alternatePlayback
+                          ? l10n.lyricsPlaybackVersionWarning
+                          : lyrics.fromVideoCaptions
+                          ? l10n.lyricsCaptionWarning
+                          : l10n.lyricsTimingWarning,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: LumaColors.warning,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: SingleChildScrollView(
@@ -399,17 +341,80 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
             );
           }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              lyrics.plainLyrics ?? '',
-              style: const TextStyle(
-                fontSize: 16,
-                height: 1.65,
-                fontWeight: FontWeight.w500,
-                color: LumaColors.textPrimary,
+          final lines = (lyrics.plainLyrics ?? '').split('\n');
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.lyricsUnsynced,
+                      style: const TextStyle(
+                        color: LumaColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  _busy
+                      ? const CircularProgressIndicator(strokeWidth: 2)
+                      : IconButton(
+                          tooltip: _visible
+                              ? l10n.hideTranslation
+                              : l10n.translateLyrics,
+                          icon: Icon(
+                            Icons.translate_rounded,
+                            color: _visible ? LumaColors.accent : null,
+                          ),
+                          onPressed: () => _toggle([
+                            for (final line in lines)
+                              LyricLine(timestamp: Duration.zero, text: line),
+                          ]),
+                        ),
+                ],
               ),
-            ),
+              if (LyricsClient.isAlternateRecording(widget.track))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    l10n.lyricsVersionUnavailable,
+                    style: const TextStyle(
+                      color: LumaColors.warning,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < lines.length; i++) ...[
+                        Text(
+                          lines[i],
+                          style: const TextStyle(
+                            fontSize: 16,
+                            height: 1.65,
+                            color: LumaColors.textPrimary,
+                          ),
+                        ),
+                        if (_visible &&
+                            i < _translated!.length &&
+                            _translated![i].isNotEmpty)
+                          Text(
+                            _translated![i],
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.4,
+                              color: LumaColors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

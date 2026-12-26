@@ -1,6 +1,11 @@
 import 'package:package_info_plus/package_info_plus.dart';
+
 import 'services/update/update_checker_service.dart';
+
 import 'dart:io';
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +23,8 @@ import 'services/audio/luma_audio_handler.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  UpdateCheckerService.currentAppVersion = (await PackageInfo.fromPlatform()).version;
+  UpdateCheckerService.currentAppVersion =
+      (await PackageInfo.fromPlatform()).version;
   final isDesktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
   if (Platform.isLinux || Platform.isWindows) {
     JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
@@ -47,8 +53,33 @@ Future<void> main() async {
         androidNotificationChannelName: 'LumaAudio Reprodução',
         androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
+        androidBrowsableRootExtras: {
+          'android.media.browse.SEARCH_SUPPORTED': true,
+          AndroidContentStyle.supportedKey: true,
+          AndroidContentStyle.playableHintKey:
+              AndroidContentStyle.listItemHintValue,
+          AndroidContentStyle.browsableHintKey:
+              AndroidContentStyle.listItemHintValue,
+        },
       ),
     );
+  }
+
+  if (Platform.isAndroid) {
+    const channel = MethodChannel('com.lumaaudio.luma_audio/voice');
+    Future<void> takeVoiceSearch() async {
+      final payload = await channel.invokeMapMethod<String, String>(
+        'takeSearch',
+      );
+      if (payload == null) return;
+      final query = payload.remove('query') ?? '';
+      await audioHandler.playFromSearch(query, payload);
+    }
+
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'voiceSearch') await takeVoiceSearch();
+    });
+    unawaited(takeVoiceSearch());
   }
 
   runApp(

@@ -1,154 +1,303 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:media_kit_video/media_kit_video.dart' as mkv;
 import 'package:video_player/video_player.dart';
-import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../../data/sources/video_stream_resolver.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../services/audio/luma_audio_handler.dart';
+import '../../services/audio/video_playback_adapter.dart';
 
-/// Silent companion. The audio handler remains the sole playback clock.
+/// Audio and picture share the video decoder and playback clock.
 class TrackVideo extends StatefulWidget {
   final String id;
-  final Duration position;
-  final bool playing;
-  final double speed;
+  final String? title;
+  final String? artist;
+  final LumaAudioHandler handler;
   final VoidCallback close;
+  final Stream<VideoStreamCandidate> Function(String)? sourceLoader;
+
   const TrackVideo({
     super.key,
     required this.id,
-    required this.position,
-    required this.playing,
-    required this.speed,
+    this.title,
+    this.artist,
+    required this.handler,
     required this.close,
+    this.sourceLoader,
   });
 
   @override
   State<TrackVideo> createState() => _TrackVideoState();
 }
 
-class _TrackVideoState extends State<TrackVideo> with WidgetsBindingObserver {
+class _TrackVideoState extends State<TrackVideo> {
   VideoPlayerController? _controller;
-  final _client = YoutubeExplode();
+  VideoStreamResolver? _resolver;
+  mk.Player? _desktopPlayer;
+  mkv.VideoController? _desktopController;
+  bool _ready = false;
   bool _failed = false;
-  bool _visible = true;
-  bool _syncing = false;
+  VideoPlaybackAdapter? _playback;
+  bool get _desktop => Platform.isLinux || Platform.isWindows;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
   }
 
   Future<void> _load() async {
+    final resolver = widget.sourceLoader == null ? VideoStreamResolver() : null;
+    _resolver = resolver;
     try {
-      final manifest = await _client.videos.streamsClient
-          .getManifest(widget.id)
-          .timeout(const Duration(seconds: 18));
-      if (!mounted) return;
-      final streams =
-          manifest.videoOnly
-              .where(
-                (s) =>
-                    s.container.name == 'mp4' &&
-                    s.videoResolution.height <= 720,
-              )
-              .toList()
-            ..sort(
-              (a, b) => (a.videoResolution.height - 480).abs().compareTo(
-                (b.videoResolution.height - 480).abs(),
-              ),
-            );
-      final controller = VideoPlayerController.networkUrl(
-        streams.first.url,
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      );
-      _controller = controller;
-      await controller.initialize().timeout(const Duration(seconds: 16));
-      if (!mounted) return;
-      await controller.setVolume(0);
-      if (!mounted) return;
-      controller.addListener(_checkError);
-      setState(() {});
-      await _sync();
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      final candidates =
+          widget.sourceLoader?.call(widget.id) ??
+          resolver!.candidates(
+            widget.id,
+            title: widget.title,
+            artist: widget.artist,
+            allowWebm: _desktop,
+            allowExternalAudio: _desktop,
+          );
+      await for (final candidate in candidates) {
+        if (!mounted) return;
+        try {
+          if (_desktop) {
+            await _openDesktop(candidate);
+          } else {
+            await _openNative(candidate.videoUrl);
+          }
+          if (!mounted) return;
+          final playback = _desktop
+              ? VideoPlaybackAdapter.desktop(_desktopPlayer!)
+              : VideoPlaybackAdapter.native(_controller!);
+          _playback = playback;
+          final attached = await widget.handler.useVideoPlayback(
+            widget.id,
+            playback,
+          );
+          if (!mounted) {
+            await widget.handler.endVideoPlayback(playback);
+            return;
+          }
+          if (!attached) throw StateError('Track changed during video loading');
+          setState(() => _ready = true);
+          debugPrint('[LumaVideo] Unified playback ready for ${widget.id}');
+          return;
+        } catch (error) {
+          // A manifest can contain several formats. An unavailable first
+          // choice must not prevent the next candidate from being tested.
+          debugPrint('[LumaVideo] Candidate failed: ${error.runtimeType}');
+          await _releasePlayer();
+        }
+      }
+    } catch (error) {
+      debugPrint('[LumaVideo] Resolution failed: ${error.runtimeType}');
     } finally {
-      _client.close();
+      if (identical(_resolver, resolver)) {
+        resolver?.dispose();
+        _resolver = null;
+      }
+    }
+    if (mounted) setState(() => _failed = true);
+  }
+
+  Future<void> _openDesktop(VideoStreamCandidate candidate) async {
+    final player = mk.Player(
+      configuration: const mk.PlayerConfiguration(muted: true),
+    );
+    _desktopPlayer = player;
+    final controller = mkv.VideoController(
+      player,
+      configuration: mkv.VideoControllerConfiguration(
+        // Software output avoids driver-specific texture failures on Linux.
+        enableHardwareAcceleration: !Platform.isLinux,
+        hwdec: Platform.isLinux ? 'no' : 'auto',
+      ),
+    );
+    _desktopController = controller;
+    if (mounted) setState(() {});
+    // media_kit_video creates its native texture in a post-frame callback.
+    // Explicitly schedule a frame even if the audio is currently paused.
+    WidgetsBinding.instance.ensureVisualUpdate();
+    await controller.platform.future.timeout(const Duration(seconds: 8));
+    if (!mounted) return;
+
+    final platform = player.platform;
+    if (platform is mk.NativePlayer) {
+      await platform.setProperty('cache-on-disk', 'no');
+    }
+    final rejected = Completer<bool>();
+    final rendered = Completer<bool>();
+    void checkTexture() {
+      final rect = controller.rect.value;
+      // The native plugin initially reports a 1x1 placeholder texture,
+      // even when opening an invalid file.
+      if (rect != null &&
+          rect.width > 1 &&
+          rect.height > 1 &&
+          !rendered.isCompleted) {
+        rendered.complete(true);
+      }
+    }
+
+    controller.rect.addListener(checkTexture);
+    final errors = player.stream.error.listen((message) {
+      if (!message.contains('Failed to create file cache') &&
+          !rejected.isCompleted) {
+        rejected.complete(false);
+      }
+    });
+    try {
+      final frameReady = Future.any<bool>([rendered.future, rejected.future]);
+      // Start decoding while muted so the native renderer can produce a real
+      // frame even if the main audio is paused.
+      await player
+          .open(mk.Media(candidate.videoUrl.toString()), play: true)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      await player.setVolume(0);
+      if (candidate.audioUrl != null) {
+        await player
+            .setAudioTrack(mk.AudioTrack.uri(candidate.audioUrl.toString()))
+            .timeout(const Duration(seconds: 8));
+      } else {
+        await player.setAudioTrack(mk.AudioTrack.auto());
+      }
+      checkTexture();
+      if (!await frameReady.timeout(const Duration(seconds: 12))) {
+        throw StateError('Video decoder did not render a frame');
+      }
+      if (candidate.audioUrl == null &&
+          !player.state.tracks.audio.any(
+            (track) => track.id != 'no' && track.id != 'auto',
+          )) {
+        throw StateError('Video stream has no audio track');
+      }
+      final rect = controller.rect.value!;
+      debugPrint(
+        '[LumaVideo] Texture dimensions: ${rect.width.toInt()}x${rect.height.toInt()} (externalAudio=${candidate.audioUrl != null})',
+      );
+    } finally {
+      controller.rect.removeListener(checkTexture);
+      await errors.cancel();
     }
   }
 
+  Future<void> _openNative(Uri uri) async {
+    final controller = VideoPlayerController.networkUrl(
+      uri,
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
+    _controller = controller;
+    await controller.initialize().timeout(const Duration(seconds: 12));
+    if (!mounted) return;
+    await controller.setVolume(0);
+    controller.addListener(_checkError);
+  }
+
   void _checkError() {
-    if (mounted && !_failed && _controller!.value.hasError) {
+    if (mounted && _ready && (_controller?.value.hasError ?? false)) {
       setState(() => _failed = true);
     }
   }
 
-  @override
-  void didUpdateWidget(TrackVideo oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    unawaited(_sync());
+  void _retry() {
+    setState(() {
+      _ready = false;
+      _failed = false;
+    });
+    unawaited(() async {
+      await _releasePlayer();
+      if (mounted) await _load();
+    }());
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _visible = state == AppLifecycleState.resumed;
-    unawaited(_sync());
-  }
-
-  Future<void> _sync() async {
-    final c = _controller;
-    if (c == null || !c.value.isInitialized || _syncing || _failed) return;
-    _syncing = true;
-    try {
-      if (widget.speed != c.value.playbackSpeed) {
-        await c.setPlaybackSpeed(widget.speed);
-      }
-      if (!mounted) return;
-      if ((widget.position - c.value.position).abs().inMilliseconds > 750) {
-        await c.seekTo(widget.position);
-      }
-      if (!mounted) return;
-      final play =
-          _visible && widget.playing && widget.position < c.value.duration;
-      if (play != c.value.isPlaying) await (play ? c.play() : c.pause());
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    } finally {
-      _syncing = false;
+  Future<void> _releasePlayer({bool rebuild = true}) async {
+    final playback = _playback;
+    _playback = null;
+    final controller = _controller;
+    final player = _desktopPlayer;
+    _controller = null;
+    _desktopPlayer = null;
+    _desktopController = null;
+    if (rebuild && mounted && !_ready) setState(() {});
+    if (playback != null) {
+      await widget.handler.endVideoPlayback(playback);
+      await playback.dispose();
     }
+    controller?.removeListener(_checkError);
+    await controller?.dispose();
+    await player?.dispose();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _client.close();
-    _controller?.removeListener(_checkError);
-    _controller?.dispose();
+    _resolver?.dispose();
+    _resolver = null;
+    unawaited(_releasePlayer(rebuild: false));
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = _controller;
+    final l10n = AppLocalizations.of(context);
     if (_failed) {
       return Center(
-        child: TextButton.icon(
-          onPressed: widget.close,
-          icon: const Icon(Icons.music_note),
-          label: Text(AppLocalizations.of(context).videoUnavailable),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
+              onPressed: widget.close,
+              icon: const Icon(Icons.music_note),
+              label: Text(l10n.videoUnavailable),
+            ),
+            TextButton.icon(
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(l10n.retry),
+            ),
+          ],
         ),
       );
     }
-    if (c == null || !c.value.isInitialized) {
+    if (_desktop && _desktopController != null) {
+      final controller = _desktopController!;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            mkv.Video(
+              key: ObjectKey(controller),
+              controller: controller,
+              controls: mkv.NoVideoControls,
+              pauseUponEnteringBackgroundMode: false,
+            ),
+            if (!_ready)
+              const ColoredBox(
+                color: Colors.black,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+          ],
+        ),
+      );
+    }
+    if (!_ready) return const Center(child: CircularProgressIndicator());
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) {
       return const Center(child: CircularProgressIndicator());
     }
     return Center(
       child: AspectRatio(
-        aspectRatio: c.value.aspectRatio,
+        aspectRatio: controller.value.aspectRatio,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: VideoPlayer(c),
+          child: VideoPlayer(controller),
         ),
       ),
     );

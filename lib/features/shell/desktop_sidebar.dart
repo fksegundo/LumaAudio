@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/widgets/luma_brand.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../library/playlist_action_sheet.dart';
-import '../shared/playlist_cover_widget.dart';
 
 class DesktopSidebar extends ConsumerWidget {
   final int currentIndex;
@@ -22,8 +20,6 @@ class DesktopSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final playlists = ref.watch(playlistsProvider).value ?? const [];
-    final mosaicMap = ref.watch(playlistMosaicCoversProvider).value ?? const {};
 
     final sidebarWidth = (MediaQuery.sizeOf(context).width / 1280 * 236)
         .clamp(236.0, 360.0)
@@ -43,9 +39,13 @@ class DesktopSidebar extends ConsumerWidget {
               18 * sidebarScale,
               18 * sidebarScale,
             ),
-            child: LumaAudioWordmark(
-              iconSize: 28 * sidebarScale,
-              fontSize: 19 * sidebarScale,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: LumaAudioWordmark(
+                iconSize: 28 * sidebarScale,
+                fontSize: 19 * sidebarScale,
+              ),
             ),
           ),
           _SidebarItem(
@@ -72,89 +72,7 @@ class DesktopSidebar extends ConsumerWidget {
             onTap: () => onSelectBranch(3),
             scale: sidebarScale,
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 16 * sidebarScale,
-              vertical: 12 * sidebarScale,
-            ),
-            child: const Divider(height: 1),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              18 * sidebarScale,
-              0,
-              10 * sidebarScale,
-              6 * sidebarScale,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.libraryFilterPlaylists.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11 * sidebarScale,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.1,
-                      color: LumaColors.textMuted,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: BoxConstraints(
-                    minWidth: 28 * sidebarScale,
-                    minHeight: 28 * sidebarScale,
-                  ),
-                  tooltip: l10n.tooltipNewPlaylist,
-                  icon: Icon(
-                    Icons.add_rounded,
-                    size: 19 * sidebarScale,
-                    color: LumaColors.textSecondary,
-                  ),
-                  onPressed: () => showPlaylistActionSheet(context),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: EdgeInsets.symmetric(
-                horizontal: 8 * sidebarScale,
-                vertical: 2 * sidebarScale,
-              ),
-              itemCount: playlists.length,
-              itemBuilder: (context, i) {
-                final pl = playlists[i];
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 10 * sidebarScale,
-                    vertical: 2 * sidebarScale,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  leading: PlaylistCoverWidget(
-                    coverUrl: pl.coverUrl,
-                    playlistName: pl.name,
-                    mosaicTrackUrls: mosaicMap[pl.id] ?? const [],
-                    size: 34 * sidebarScale,
-                    radius: 6 * sidebarScale,
-                  ),
-                  title: Text(
-                    pl.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5 * sidebarScale,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  onTap: () => context.go('/library/playlist/${pl.id}'),
-                );
-              },
-            ),
-          ),
+          const Spacer(),
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 16 * sidebarScale,
@@ -205,7 +123,10 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 2 * scale),
+      padding: EdgeInsets.symmetric(
+        horizontal: 10 * scale,
+        vertical: 2 * scale,
+      ),
       child: Material(
         color: selected
             ? LumaColors.accent.withValues(alpha: 0.14)
@@ -224,7 +145,9 @@ class _SidebarItem extends StatelessWidget {
                 Icon(
                   selected ? activeIcon : icon,
                   size: 20 * scale,
-                  color: selected ? LumaColors.accent : LumaColors.textSecondary,
+                  color: selected
+                      ? LumaColors.accent
+                      : LumaColors.textSecondary,
                 ),
                 SizedBox(width: 12 * scale),
                 Expanded(
@@ -235,8 +158,9 @@ class _SidebarItem extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.8 * scale,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color:
-                          selected ? LumaColors.accent : LumaColors.textPrimary,
+                      color: selected
+                          ? LumaColors.accent
+                          : LumaColors.textPrimary,
                     ),
                   ),
                 ),

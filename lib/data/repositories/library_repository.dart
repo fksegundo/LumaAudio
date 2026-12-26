@@ -23,9 +23,11 @@ enum AffinitySignalType {
 }
 
 class LibraryRepository {
+  static const String searchIncludeVideosKey = 'search_include_videos';
   static const String wifiOnlyDownloadsKey = 'wifi_only_downloads';
   static const String onboardingCompletedKey = 'onboarding_completed';
-  static const String aiRecommendationsEnabledKey = 'ai_recommendations_enabled';
+  static const String aiRecommendationsEnabledKey =
+      'ai_recommendations_enabled';
   static const String openRouterApiKeySettingKey = 'openrouter_api_key';
   static const String appLocaleOverrideKey = 'app_locale_override';
 
@@ -36,7 +38,11 @@ class LibraryRepository {
 
   AppDatabase get db => _db;
 
-  TrackModel _mapTrack(Track row, {String? spotifyTrackKey, double? matchScore}) {
+  TrackModel _mapTrack(
+    Track row, {
+    String? spotifyTrackKey,
+    double? matchScore,
+  }) {
     return TrackModel(
       id: row.id,
       title: row.title,
@@ -53,9 +59,9 @@ class LibraryRepository {
   }
 
   Future<TrackModel?> getTrack(String trackId) async {
-    final row = await (_db.select(_db.tracks)
-          ..where((t) => t.id.equals(trackId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.tracks,
+    )..where((t) => t.id.equals(trackId))).getSingleOrNull();
     return row == null ? null : _mapTrack(row);
   }
 
@@ -68,7 +74,9 @@ class LibraryRepository {
   Future<void> upsertTrack(TrackModel track) async {
     final existing = await getTrack(track.id);
     if (existing == null) {
-      await _db.into(_db.tracks).insert(
+      await _db
+          .into(_db.tracks)
+          .insert(
             TracksCompanion.insert(
               id: track.id,
               title: track.title,
@@ -116,7 +124,9 @@ class LibraryRepository {
     required AffinitySignalType type,
     int? weightOverride,
   }) async {
-    await _db.into(_db.affinitySignals).insert(
+    await _db
+        .into(_db.affinitySignals)
+        .insert(
           AffinitySignalsCompanion.insert(
             trackId: trackId,
             artistName: artistName,
@@ -134,20 +144,25 @@ class LibraryRepository {
   }
 
   Future<List<TrackModel>> getAllTracksSnapshot({int limit = 500}) async {
-    final rows = await (_db.select(_db.tracks)
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (_db.select(_db.tracks)
+              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+              ..limit(limit))
+            .get();
     return rows.map(_mapTrack).toList();
   }
 
   Future<List<({PlayHistoryData entry, TrackModel track})>>
-      getPlayHistoryWithTracks({int? year, int limit = 2000}) async {
-    final query = _db.select(_db.playHistory).join([
-      innerJoin(_db.tracks, _db.tracks.id.equalsExp(_db.playHistory.trackId)),
-    ])
-      ..orderBy([OrderingTerm.desc(_db.playHistory.playedAt)])
-      ..limit(limit);
+  getPlayHistoryWithTracks({int? year, int limit = 2000}) async {
+    final query =
+        _db.select(_db.playHistory).join([
+            innerJoin(
+              _db.tracks,
+              _db.tracks.id.equalsExp(_db.playHistory.trackId),
+            ),
+          ])
+          ..orderBy([OrderingTerm.desc(_db.playHistory.playedAt)])
+          ..limit(limit);
 
     if (year != null) {
       final start = DateTime(year, 1, 1);
@@ -168,9 +183,9 @@ class LibraryRepository {
   }
 
   Future<List<int>> getAvailableStatsYears() async {
-    final rows = await (_db.select(_db.playHistory)
-          ..orderBy([(h) => OrderingTerm.desc(h.playedAt)]))
-        .get();
+    final rows = await (_db.select(
+      _db.playHistory,
+    )..orderBy([(h) => OrderingTerm.desc(h.playedAt)])).get();
     final years = <int>{};
     for (final row in rows) {
       years.add(row.playedAt.toLocal().year);
@@ -190,8 +205,8 @@ class LibraryRepository {
         localFilePath: clearLocalFilePath
             ? const Value(null)
             : (localFilePath != null
-                ? Value(localFilePath)
-                : const Value.absent()),
+                  ? Value(localFilePath)
+                  : const Value.absent()),
       ),
     );
   }
@@ -221,50 +236,50 @@ class LibraryRepository {
   }
 
   Stream<List<PlaylistModel>> watchPlaylists() {
-    final playlistsStream = (_db.select(_db.playlists)
-          ..orderBy([(p) => OrderingTerm.desc(p.createdAt)]))
-        .watch();
+    final playlistsStream = (_db.select(
+      _db.playlists,
+    )..orderBy([(p) => OrderingTerm.desc(p.createdAt)])).watch();
     final linksStream = _db.select(_db.playlistTracks).watch();
 
-    return Rx.combineLatest2<List<Playlist>, List<PlaylistTrack>,
-        List<PlaylistModel>>(
-      playlistsStream,
-      linksStream,
-      (rows, links) {
-        final counts = <String, int>{};
-        for (final link in links) {
-          counts[link.playlistId] = (counts[link.playlistId] ?? 0) + 1;
-        }
-        return rows
-            .map(
-              (row) => PlaylistModel(
-                id: row.id,
-                name: row.name,
-                description: row.description,
-                coverUrl: row.coverUrl,
-                sourceType: PlaylistSourceType.fromString(row.sourceType),
-                externalSourceId: row.externalSourceId,
-                keepOffline: row.keepOffline,
-                lastSyncedAt: row.lastSyncedAt,
-                createdAt: row.createdAt,
-                trackCount: counts[row.id] ?? 0,
-              ),
-            )
-            .toList();
-      },
-    );
+    return Rx.combineLatest2<
+      List<Playlist>,
+      List<PlaylistTrack>,
+      List<PlaylistModel>
+    >(playlistsStream, linksStream, (rows, links) {
+      final counts = <String, int>{};
+      for (final link in links) {
+        counts[link.playlistId] = (counts[link.playlistId] ?? 0) + 1;
+      }
+      return rows
+          .map(
+            (row) => PlaylistModel(
+              id: row.id,
+              name: row.name,
+              description: row.description,
+              coverUrl: row.coverUrl,
+              sourceType: PlaylistSourceType.fromString(row.sourceType),
+              externalSourceId: row.externalSourceId,
+              keepOffline: row.keepOffline,
+              lastSyncedAt: row.lastSyncedAt,
+              createdAt: row.createdAt,
+              trackCount: counts[row.id] ?? 0,
+            ),
+          )
+          .toList();
+    });
   }
 
   Future<PlaylistModel?> getPlaylistById(String playlistId) async {
-    final row = await (_db.select(_db.playlists)
-          ..where((p) => p.id.equals(playlistId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.playlists,
+    )..where((p) => p.id.equals(playlistId))).getSingleOrNull();
     if (row == null) return null;
     final countExp = _db.playlistTracks.trackId.count();
-    final countRow = await (_db.selectOnly(_db.playlistTracks)
-          ..addColumns([countExp])
-          ..where(_db.playlistTracks.playlistId.equals(row.id)))
-        .getSingle();
+    final countRow =
+        await (_db.selectOnly(_db.playlistTracks)
+              ..addColumns([countExp])
+              ..where(_db.playlistTracks.playlistId.equals(row.id)))
+            .getSingle();
     return PlaylistModel(
       id: row.id,
       name: row.name,
@@ -283,31 +298,34 @@ class LibraryRepository {
     return (_db.select(_db.playlists)..where((p) => p.id.equals(playlistId)))
         .watchSingleOrNull()
         .asyncMap((row) async {
-      if (row == null) return null;
-      final countExp = _db.playlistTracks.trackId.count();
-      final countRow = await (_db.selectOnly(_db.playlistTracks)
-            ..addColumns([countExp])
-            ..where(_db.playlistTracks.playlistId.equals(row.id)))
-          .getSingle();
-      return PlaylistModel(
-        id: row.id,
-        name: row.name,
-        description: row.description,
-        coverUrl: row.coverUrl,
-        sourceType: PlaylistSourceType.fromString(row.sourceType),
-        externalSourceId: row.externalSourceId,
-        keepOffline: row.keepOffline,
-        lastSyncedAt: row.lastSyncedAt,
-        createdAt: row.createdAt,
-        trackCount: countRow.read(countExp) ?? 0,
-      );
-    });
+          if (row == null) return null;
+          final countExp = _db.playlistTracks.trackId.count();
+          final countRow =
+              await (_db.selectOnly(_db.playlistTracks)
+                    ..addColumns([countExp])
+                    ..where(_db.playlistTracks.playlistId.equals(row.id)))
+                  .getSingle();
+          return PlaylistModel(
+            id: row.id,
+            name: row.name,
+            description: row.description,
+            coverUrl: row.coverUrl,
+            sourceType: PlaylistSourceType.fromString(row.sourceType),
+            externalSourceId: row.externalSourceId,
+            keepOffline: row.keepOffline,
+            lastSyncedAt: row.lastSyncedAt,
+            createdAt: row.createdAt,
+            trackCount: countRow.read(countExp) ?? 0,
+          );
+        });
   }
 
-  Future<PlaylistModel?> getPlaylistByExternalSourceId(String externalId) async {
-    final row = await (_db.select(_db.playlists)
-          ..where((p) => p.externalSourceId.equals(externalId)))
-        .getSingleOrNull();
+  Future<PlaylistModel?> getPlaylistByExternalSourceId(
+    String externalId,
+  ) async {
+    final row = await (_db.select(
+      _db.playlists,
+    )..where((p) => p.externalSourceId.equals(externalId))).getSingleOrNull();
     if (row == null) return null;
     return getPlaylistById(row.id);
   }
@@ -322,7 +340,9 @@ class LibraryRepository {
     final effectiveCover = (coverUrl != null && coverUrl.trim().isNotEmpty)
         ? coverUrl.trim()
         : PlaylistCoverSpec.fromNameSeed(trimmedName).toStorageUri();
-    await _db.into(_db.playlists).insert(
+    await _db
+        .into(_db.playlists)
+        .insert(
           PlaylistsCompanion.insert(
             id: id,
             name: trimmedName,
@@ -342,9 +362,11 @@ class LibraryRepository {
   /// Watches up to 4 distinct track artwork URLs per playlist for 2x2 mosaics.
   Stream<Map<String, List<String>>> watchAllPlaylistMosaicCovers() {
     final query = _db.select(_db.playlistTracks).join([
-      innerJoin(_db.tracks, _db.tracks.id.equalsExp(_db.playlistTracks.trackId)),
-    ])
-      ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
+      innerJoin(
+        _db.tracks,
+        _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
+      ),
+    ])..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
 
     return query.watch().map((rows) {
       final result = <String, List<String>>{};
@@ -371,8 +393,9 @@ class LibraryRepository {
     final existing = await getPlaylistByExternalSourceId(externalSourceId);
     final now = DateTime.now();
     if (existing != null) {
-      await (_db.update(_db.playlists)..where((p) => p.id.equals(existing.id)))
-          .write(
+      await (_db.update(
+        _db.playlists,
+      )..where((p) => p.id.equals(existing.id))).write(
         PlaylistsCompanion(
           name: Value(name),
           description: Value(description ?? existing.description),
@@ -384,7 +407,9 @@ class LibraryRepository {
     }
 
     final id = _uuid.v4();
-    await _db.into(_db.playlists).insert(
+    await _db
+        .into(_db.playlists)
+        .insert(
           PlaylistsCompanion.insert(
             id: id,
             name: name,
@@ -398,25 +423,30 @@ class LibraryRepository {
     return (await getPlaylistById(id))!;
   }
 
-  Future<void> setPlaylistKeepOffline(String playlistId, bool keepOffline) async {
+  Future<void> setPlaylistKeepOffline(
+    String playlistId,
+    bool keepOffline,
+  ) async {
     await (_db.update(_db.playlists)..where((p) => p.id.equals(playlistId)))
         .write(PlaylistsCompanion(keepOffline: Value(keepOffline)));
   }
 
   Future<void> deletePlaylist(String playlistId) async {
-    await (_db.delete(_db.playlists)..where((p) => p.id.equals(playlistId)))
-        .go();
+    await (_db.delete(
+      _db.playlists,
+    )..where((p) => p.id.equals(playlistId))).go();
   }
 
   Stream<List<TrackModel>> watchPlaylistTracks(String playlistId) {
-    final query = _db.select(_db.playlistTracks).join([
-      innerJoin(
-        _db.tracks,
-        _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
-      ),
-    ])
-      ..where(_db.playlistTracks.playlistId.equals(playlistId))
-      ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
+    final query =
+        _db.select(_db.playlistTracks).join([
+            innerJoin(
+              _db.tracks,
+              _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
+            ),
+          ])
+          ..where(_db.playlistTracks.playlistId.equals(playlistId))
+          ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
 
     return query.watch().map((rows) {
       return rows.map((row) {
@@ -432,14 +462,15 @@ class LibraryRepository {
   }
 
   Future<List<TrackModel>> getPlaylistTracks(String playlistId) async {
-    final query = _db.select(_db.playlistTracks).join([
-      innerJoin(
-        _db.tracks,
-        _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
-      ),
-    ])
-      ..where(_db.playlistTracks.playlistId.equals(playlistId))
-      ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
+    final query =
+        _db.select(_db.playlistTracks).join([
+            innerJoin(
+              _db.tracks,
+              _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
+            ),
+          ])
+          ..where(_db.playlistTracks.playlistId.equals(playlistId))
+          ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]);
 
     final rows = await query.get();
     return rows.map((row) {
@@ -462,7 +493,9 @@ class LibraryRepository {
   }) async {
     await upsertTrack(track);
     final pos = position ?? (await getPlaylistTracks(playlistId)).length;
-    await _db.into(_db.playlistTracks).insertOnConflictUpdate(
+    await _db
+        .into(_db.playlistTracks)
+        .insertOnConflictUpdate(
           PlaylistTracksCompanion.insert(
             playlistId: playlistId,
             trackId: track.id,
@@ -484,19 +517,26 @@ class LibraryRepository {
     required TrackModel newTrack,
     double? matchScore,
   }) async {
-    final existingLink = await (_db.select(_db.playlistTracks)
-          ..where((pt) =>
-              pt.playlistId.equals(playlistId) & pt.trackId.equals(oldTrackId)))
-        .getSingleOrNull();
+    final existingLink =
+        await (_db.select(_db.playlistTracks)..where(
+              (pt) =>
+                  pt.playlistId.equals(playlistId) &
+                  pt.trackId.equals(oldTrackId),
+            ))
+            .getSingleOrNull();
     if (existingLink == null) return;
 
     await upsertTrack(newTrack);
     await _db.transaction(() async {
-      await (_db.delete(_db.playlistTracks)
-            ..where((pt) =>
-                pt.playlistId.equals(playlistId) & pt.trackId.equals(oldTrackId)))
+      await (_db.delete(_db.playlistTracks)..where(
+            (pt) =>
+                pt.playlistId.equals(playlistId) &
+                pt.trackId.equals(oldTrackId),
+          ))
           .go();
-      await _db.into(_db.playlistTracks).insertOnConflictUpdate(
+      await _db
+          .into(_db.playlistTracks)
+          .insertOnConflictUpdate(
             PlaylistTracksCompanion.insert(
               playlistId: playlistId,
               trackId: newTrack.id,
@@ -508,10 +548,13 @@ class LibraryRepository {
     });
   }
 
-  Future<void> removeTrackFromPlaylist(String playlistId, String trackId) async {
-    await (_db.delete(_db.playlistTracks)
-          ..where((pt) =>
-              pt.playlistId.equals(playlistId) & pt.trackId.equals(trackId)))
+  Future<void> removeTrackFromPlaylist(
+    String playlistId,
+    String trackId,
+  ) async {
+    await (_db.delete(_db.playlistTracks)..where(
+          (pt) => pt.playlistId.equals(playlistId) & pt.trackId.equals(trackId),
+        ))
         .go();
   }
 
@@ -520,21 +563,23 @@ class LibraryRepository {
   Future<void> reconcilePlaylistTracks(
     String playlistId,
     List<({TrackModel track, String? spotifyTrackKey, double? matchScore})>
-        orderedEntries,
+    orderedEntries,
   ) async {
     for (final entry in orderedEntries) {
       await upsertTrack(entry.track);
     }
     await _db.transaction(() async {
-      await (_db.delete(_db.playlistTracks)
-            ..where((pt) => pt.playlistId.equals(playlistId)))
-          .go();
+      await (_db.delete(
+        _db.playlistTracks,
+      )..where((pt) => pt.playlistId.equals(playlistId))).go();
 
       final seenIds = <String>{};
       var pos = 0;
       for (final entry in orderedEntries) {
         if (!seenIds.add(entry.track.id)) continue;
-        await _db.into(_db.playlistTracks).insertOnConflictUpdate(
+        await _db
+            .into(_db.playlistTracks)
+            .insertOnConflictUpdate(
               PlaylistTracksCompanion.insert(
                 playlistId: playlistId,
                 trackId: entry.track.id,
@@ -548,9 +593,9 @@ class LibraryRepository {
   }
 
   Future<String?> getSetting(String key) async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((s) => s.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((s) => s.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
@@ -561,7 +606,9 @@ class LibraryRepository {
   }
 
   Future<void> setSetting(String key, String value) async {
-    await _db.into(_db.appSettings).insertOnConflictUpdate(
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
           AppSettingsCompanion.insert(key: key, value: value),
         );
   }
@@ -569,6 +616,12 @@ class LibraryRepository {
   Future<void> deleteSetting(String key) async {
     await (_db.delete(_db.appSettings)..where((s) => s.key.equals(key))).go();
   }
+
+  Stream<bool> watchSearchIncludeVideos() =>
+      watchSetting(searchIncludeVideosKey).map((value) => value == 'true');
+
+  Future<void> setSearchIncludeVideos(bool value) =>
+      setSetting(searchIncludeVideosKey, value ? 'true' : 'false');
 
   Future<bool> getAiRecommendationsEnabled() async {
     final value = await getSetting(aiRecommendationsEnabledKey);
@@ -597,7 +650,10 @@ class LibraryRepository {
 
   Future<void> setOpenRouterApiKey(String? key) async {
     final value = key?.trim() ?? '';
-    await _secrets.write(key: openRouterApiKeySettingKey, value: value.isEmpty ? null : value);
+    await _secrets.write(
+      key: openRouterApiKeySettingKey,
+      value: value.isEmpty ? null : value,
+    );
     await deleteSetting(openRouterApiKeySettingKey);
   }
 
@@ -614,9 +670,9 @@ class LibraryRepository {
   }
 
   Future<bool> getWifiOnlyDownloads() async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((s) => s.key.equals(wifiOnlyDownloadsKey)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((s) => s.key.equals(wifiOnlyDownloadsKey))).getSingleOrNull();
     if (row == null) return true;
     return row.value == 'true';
   }
@@ -629,7 +685,9 @@ class LibraryRepository {
   }
 
   Future<void> setWifiOnlyDownloads(bool value) async {
-    await _db.into(_db.appSettings).insertOnConflictUpdate(
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
           AppSettingsCompanion.insert(
             key: wifiOnlyDownloadsKey,
             value: value ? 'true' : 'false',
@@ -639,7 +697,9 @@ class LibraryRepository {
 
   Future<int> recordPlay(TrackModel track, {int listenedMs = 0}) async {
     await upsertTrack(track);
-    return _db.into(_db.playHistory).insert(
+    return _db
+        .into(_db.playHistory)
+        .insert(
           PlayHistoryCompanion.insert(
             trackId: track.id,
             listenedMs: Value(listenedMs),
@@ -689,10 +749,7 @@ class LibraryRepository {
     required DateTime? periodLabel,
   }) {
     final query = _db.select(_db.playHistory).join([
-      innerJoin(
-        _db.tracks,
-        _db.tracks.id.equalsExp(_db.playHistory.trackId),
-      ),
+      innerJoin(_db.tracks, _db.tracks.id.equalsExp(_db.playHistory.trackId)),
     ]);
 
     if (start != null && end != null) {
@@ -735,11 +792,12 @@ class LibraryRepository {
         trackModels[track.id] = track;
 
         final primaryArtist = track.artist
-            .split(RegExp(r',|;|&|\bfeat\.?\b|\bpart\.?\b', caseSensitive: false))
+            .split(
+              RegExp(r',|;|&|\bfeat\.?\b|\bpart\.?\b', caseSensitive: false),
+            )
             .first
             .trim();
-        final artistKey =
-            primaryArtist.isEmpty ? track.artist : primaryArtist;
+        final artistKey = primaryArtist.isEmpty ? track.artist : primaryArtist;
 
         artistCounts[artistKey] = (artistCounts[artistKey] ?? 0) + 1;
         artistMs[artistKey] = (artistMs[artistKey] ?? 0) + effectiveMs;
@@ -759,34 +817,36 @@ class LibraryRepository {
         }
       }
 
-      final topTracks = trackModels.entries
-          .map(
-            (e) => TopTrackStat(
-              track: e.value,
-              playCount: trackCounts[e.key] ?? 0,
-              totalMs: trackMs[e.key] ?? 0,
-            ),
-          )
-          .toList()
-        ..sort((a, b) {
-          final cmp = b.playCount.compareTo(a.playCount);
-          return cmp != 0 ? cmp : b.totalMs.compareTo(a.totalMs);
-        });
+      final topTracks =
+          trackModels.entries
+              .map(
+                (e) => TopTrackStat(
+                  track: e.value,
+                  playCount: trackCounts[e.key] ?? 0,
+                  totalMs: trackMs[e.key] ?? 0,
+                ),
+              )
+              .toList()
+            ..sort((a, b) {
+              final cmp = b.playCount.compareTo(a.playCount);
+              return cmp != 0 ? cmp : b.totalMs.compareTo(a.totalMs);
+            });
 
-      final topArtists = artistCounts.entries
-          .map(
-            (e) => TopArtistStat(
-              artist: e.key,
-              thumbnailUrl: artistThumbs[e.key],
-              playCount: e.value,
-              totalMs: artistMs[e.key] ?? 0,
-            ),
-          )
-          .toList()
-        ..sort((a, b) {
-          final cmp = b.playCount.compareTo(a.playCount);
-          return cmp != 0 ? cmp : b.totalMs.compareTo(a.totalMs);
-        });
+      final topArtists =
+          artistCounts.entries
+              .map(
+                (e) => TopArtistStat(
+                  artist: e.key,
+                  thumbnailUrl: artistThumbs[e.key],
+                  playCount: e.value,
+                  totalMs: artistMs[e.key] ?? 0,
+                ),
+              )
+              .toList()
+            ..sort((a, b) {
+              final cmp = b.playCount.compareTo(a.playCount);
+              return cmp != 0 ? cmp : b.totalMs.compareTo(a.totalMs);
+            });
 
       return MonthlyListeningStats(
         month: month,
@@ -808,14 +868,15 @@ class LibraryRepository {
   }
 
   Future<List<TrackModel>> getRecentHistory({int limit = 25}) async {
-    final query = _db.select(_db.playHistory).join([
-      innerJoin(
-        _db.tracks,
-        _db.tracks.id.equalsExp(_db.playHistory.trackId),
-      ),
-    ])
-      ..orderBy([OrderingTerm.desc(_db.playHistory.playedAt)])
-      ..limit(limit);
+    final query =
+        _db.select(_db.playHistory).join([
+            innerJoin(
+              _db.tracks,
+              _db.tracks.id.equalsExp(_db.playHistory.trackId),
+            ),
+          ])
+          ..orderBy([OrderingTerm.desc(_db.playHistory.playedAt)])
+          ..limit(limit);
 
     final rows = await query.get();
     final seen = <String>{};
@@ -830,11 +891,12 @@ class LibraryRepository {
   }
 
   Future<List<TrackModel>> getLikedTracksSnapshot({int limit = 30}) async {
-    final rows = await (_db.select(_db.tracks)
-          ..where((t) => t.isLiked.equals(true))
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (_db.select(_db.tracks)
+              ..where((t) => t.isLiked.equals(true))
+              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+              ..limit(limit))
+            .get();
     return rows.map(_mapTrack).toList();
   }
 
@@ -846,9 +908,9 @@ class LibraryRepository {
     String key, {
     Duration maxAge = const Duration(hours: 6),
   }) async {
-    final row = await (_db.select(_db.aiCache)
-          ..where((c) => c.cacheKey.equals(key)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.aiCache,
+    )..where((c) => c.cacheKey.equals(key))).getSingleOrNull();
     if (row == null) return null;
     if (DateTime.now().difference(row.updatedAt) > maxAge) {
       return null;
@@ -857,7 +919,9 @@ class LibraryRepository {
   }
 
   Future<void> setAiCache(String key, String payloadJson) async {
-    await _db.into(_db.aiCache).insertOnConflictUpdate(
+    await _db
+        .into(_db.aiCache)
+        .insertOnConflictUpdate(
           AiCacheCompanion.insert(
             cacheKey: key,
             payloadJson: payloadJson,
@@ -867,14 +931,16 @@ class LibraryRepository {
   }
 
   Future<bool> getOnboardingCompleted() async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((s) => s.key.equals(onboardingCompletedKey)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((s) => s.key.equals(onboardingCompletedKey))).getSingleOrNull();
     return row?.value == 'true';
   }
 
   Future<void> setOnboardingCompleted(bool value) async {
-    await _db.into(_db.appSettings).insertOnConflictUpdate(
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
           AppSettingsCompanion.insert(
             key: onboardingCompletedKey,
             value: value ? 'true' : 'false',
@@ -883,21 +949,20 @@ class LibraryRepository {
   }
 
   Stream<List<ArtistModel>> watchFavoriteArtists() {
-    return (_db.select(_db.favoriteArtists)
-          ..orderBy([(a) => OrderingTerm.desc(a.createdAt)]))
-        .watch()
-        .map(
-          (rows) => rows
-              .map(
-                (r) => ArtistModel(
-                  id: r.id,
-                  name: r.name,
-                  subtitle: r.subtitle,
-                  thumbnailUrl: r.thumbnailUrl,
-                ),
-              )
-              .toList(),
-        );
+    return (_db.select(
+      _db.favoriteArtists,
+    )..orderBy([(a) => OrderingTerm.desc(a.createdAt)])).watch().map(
+      (rows) => rows
+          .map(
+            (r) => ArtistModel(
+              id: r.id,
+              name: r.name,
+              subtitle: r.subtitle,
+              thumbnailUrl: r.thumbnailUrl,
+            ),
+          )
+          .toList(),
+    );
   }
 
   Stream<bool> watchIsArtistFavorite(String artistId) {
@@ -908,15 +973,17 @@ class LibraryRepository {
   }
 
   Future<void> toggleFavoriteArtist(ArtistModel artist) async {
-    final existing = await (_db.select(_db.favoriteArtists)
-          ..where((a) => a.id.equals(artist.id)))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.favoriteArtists,
+    )..where((a) => a.id.equals(artist.id))).getSingleOrNull();
     if (existing != null) {
-      await (_db.delete(_db.favoriteArtists)
-            ..where((a) => a.id.equals(artist.id)))
-          .go();
+      await (_db.delete(
+        _db.favoriteArtists,
+      )..where((a) => a.id.equals(artist.id))).go();
     } else {
-      await _db.into(_db.favoriteArtists).insertOnConflictUpdate(
+      await _db
+          .into(_db.favoriteArtists)
+          .insertOnConflictUpdate(
             FavoriteArtistsCompanion.insert(
               id: artist.id,
               name: artist.name,
@@ -928,41 +995,41 @@ class LibraryRepository {
   }
 
   Stream<List<AlbumModel>> watchFavoriteAlbums() {
-    return (_db.select(_db.favoriteAlbums)
-          ..orderBy([(a) => OrderingTerm.desc(a.createdAt)]))
-        .watch()
-        .map(
-          (rows) => rows
-              .map(
-                (r) => AlbumModel(
-                  id: r.id,
-                  title: r.title,
-                  artist: r.artist,
-                  year: r.year,
-                  thumbnailUrl: r.thumbnailUrl,
-                ),
-              )
-              .toList(),
-        );
+    return (_db.select(
+      _db.favoriteAlbums,
+    )..orderBy([(a) => OrderingTerm.desc(a.createdAt)])).watch().map(
+      (rows) => rows
+          .map(
+            (r) => AlbumModel(
+              id: r.id,
+              title: r.title,
+              artist: r.artist,
+              year: r.year,
+              thumbnailUrl: r.thumbnailUrl,
+            ),
+          )
+          .toList(),
+    );
   }
 
   Stream<bool> watchIsAlbumFavorite(String albumId) {
-    return (_db.select(_db.favoriteAlbums)
-          ..where((a) => a.id.equals(albumId)))
+    return (_db.select(_db.favoriteAlbums)..where((a) => a.id.equals(albumId)))
         .watchSingleOrNull()
         .map((row) => row != null);
   }
 
   Future<void> toggleFavoriteAlbum(AlbumModel album) async {
-    final existing = await (_db.select(_db.favoriteAlbums)
-          ..where((a) => a.id.equals(album.id)))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.favoriteAlbums,
+    )..where((a) => a.id.equals(album.id))).getSingleOrNull();
     if (existing != null) {
-      await (_db.delete(_db.favoriteAlbums)
-            ..where((a) => a.id.equals(album.id)))
-          .go();
+      await (_db.delete(
+        _db.favoriteAlbums,
+      )..where((a) => a.id.equals(album.id))).go();
     } else {
-      await _db.into(_db.favoriteAlbums).insertOnConflictUpdate(
+      await _db
+          .into(_db.favoriteAlbums)
+          .insertOnConflictUpdate(
             FavoriteAlbumsCompanion.insert(
               id: album.id,
               title: album.title,
@@ -977,7 +1044,8 @@ class LibraryRepository {
   Future<PlaylistModel> saveAlbumAsPlaylist(AlbumDetailData data) async {
     final playlist = await createLocalPlaylist(
       name: data.album.title,
-      description: 'Álbum • ${data.album.artist}${data.album.year != null ? ' (${data.album.year})' : ''}',
+      description:
+          'Álbum • ${data.album.artist}${data.album.year != null ? ' (${data.album.year})' : ''}',
       coverUrl: data.album.thumbnailUrl,
     );
     await addAlbumToPlaylist(playlist.id, data.tracks);

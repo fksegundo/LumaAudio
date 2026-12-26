@@ -37,21 +37,21 @@ Widget _buildProbe(Locale locale) {
 void main() {
   testWidgets('resolves English strings for en locale', (tester) async {
     await tester.pumpWidget(_buildProbe(const Locale('en')));
-    expect(find.text('Library|Follow|NOW PLAYING'), findsOneWidget);
+    expect(find.text('Library|Follow|Now playing'), findsOneWidget);
   });
 
   testWidgets('resolves Portuguese strings for pt_BR locale', (tester) async {
     await tester.pumpWidget(_buildProbe(const Locale('pt', 'BR')));
-    expect(find.text('Biblioteca|Seguir|TOCANDO AGORA'), findsOneWidget);
+    expect(find.text('Biblioteca|Seguir|Tocando agora'), findsOneWidget);
   });
 
   testWidgets('resolves Spanish strings for es locale', (tester) async {
     await tester.pumpWidget(_buildProbe(const Locale('es')));
-    expect(find.text('Biblioteca|Seguir|REPRODUCIENDO AHORA'), findsOneWidget);
+    expect(find.text('Biblioteca|Seguir|Reproduciendo ahora'), findsOneWidget);
   });
 
   testWidgets('falls back to English for unsupported locales', (tester) async {
     await tester.pumpWidget(_buildProbe(const Locale('fr', 'FR')));
-    expect(find.text('Library|Follow|NOW PLAYING'), findsOneWidget);
+    expect(find.text('Library|Follow|Now playing'), findsOneWidget);
   });
 }

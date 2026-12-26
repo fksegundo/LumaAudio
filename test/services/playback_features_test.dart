@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luma_audio/data/sources/lyrics_client.dart';
 import 'package:luma_audio/services/audio/crossfade.dart';
 import 'package:luma_audio/services/lyrics_translation.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'crossfade preserves power, reaches both endpoints and clamps overshoot',
     () {
@@ -39,6 +41,55 @@ void main() {
       final second = LyricsClient.parseLrc('[00:01.53]Two\n[00:06.04]Four');
       expect(alignSubtitles(original, second), ['', 'Two', '', 'Four']);
       expect(alignSubtitles(original, []), ['', '', '', '']);
+    },
+  );
+
+  test(
+    'direct translation preserves repeated lines and empty breaks',
+    () async {
+      final dio = Dio();
+      addTearDown(dio.close);
+      final requests = <String>[];
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requests.add(options.queryParameters['q'] as String);
+            expect(options.uri.host, 'api.mymemory.translated.net');
+            expect(options.queryParameters['langpair'], 'en|pt');
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                data: {
+                  'responseStatus': 200,
+                  'responseData': {'translatedText': 'Bom dia!\nAté breve!'},
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final result = await translateLyrics(
+        [
+          const LyricLine(
+            timestamp: Duration.zero,
+            text: 'Good morning, how are you doing today?',
+          ),
+          const LyricLine(timestamp: Duration(seconds: 1), text: ''),
+          const LyricLine(
+            timestamp: Duration(seconds: 2),
+            text: 'I will see you soon, have a nice day!',
+          ),
+          const LyricLine(
+            timestamp: Duration(seconds: 3),
+            text: 'Good morning, how are you doing today?',
+          ),
+        ],
+        'pt',
+        () => false,
+        dio: dio,
+      );
+      expect(result, ['Bom dia!', '', 'Até breve!', 'Bom dia!']);
+      expect(requests, hasLength(1));
     },
   );
 }

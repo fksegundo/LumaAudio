@@ -1086,7 +1086,12 @@
         <div class="panel" id="tour-desktop">
           <div class="tour-shell">
             <div class="tour-copy">
-              <span class="eyebrow">LINUX · WINDOWS</span>
+              <span class="eyebrow">LINUX · WINDOWS · MACOS</span>
+              <div class="tour-pills" role="tablist" aria-label="Desktop screens" style="margin-top: 10px;">
+                <button class="tour-pill active" data-d="0" data-i18n="shotDesktop">Desktop Home</button>
+                <button class="tour-pill" data-d="1" data-i18n="shotDesktopVideo">Video &amp; Lyrics</button>
+                <button class="tour-pill" data-d="2" data-i18n="shotDesktopTranslation">Video, Lyrics &amp; Translation</button>
+              </div>
               <h3 data-i18n="desktopTitle">Integrated frameless desktop player</h3>
               <p data-i18n="desktopSub">A sidebar keeps your library in reach on Linux, Windows and macOS. The player stays visible as you browse.</p>
               <div class="tour-list">
@@ -1104,8 +1109,8 @@
                 </div>
               </div>
             </div>
-            <button class="stage-desktop" type="button" onclick="openLightbox(9)" aria-label="Zoom Desktop screenshot">
-              <img src="screenshots/desktop-home.png" alt="LumaAudio Desktop UI" loading="lazy" />
+            <button class="stage-desktop" type="button" onclick="openLightbox(desktopTour[activeDesktopIdx].lbIdx)" aria-label="Zoom Desktop screenshot">
+              <img id="dt-img" src="screenshots/desktop-home.png" alt="LumaAudio Desktop UI" loading="lazy" />
             </button>
           </div>
         </div>
@@ -1368,6 +1373,8 @@
         shotAlbum: "Album Detail",
         shotOnboarding: "Onboarding",
         shotDesktop: "Desktop (Linux)",
+        shotDesktopVideo: "Video & Lyrics",
+        shotDesktopTranslation: "Video, Lyrics & Translation",
         mt0Title: "Full Player, Video & Queue",
         mt0Desc: "Dynamic artwork colors, optional track video toggle, drag-to-reorder queue, speed control, sleep timer, and Infinite Radio.",
         mt1Title: "Synced Karaoke & On-Device Translation",
@@ -1466,6 +1473,8 @@
         shotAlbum: "Detalhes do Álbum",
         shotOnboarding: "Onboarding",
         shotDesktop: "Desktop (Linux)",
+        shotDesktopVideo: "Vídeo e Letra",
+        shotDesktopTranslation: "Vídeo, Letra e Tradução",
         mt0Title: "Player Completo, Vídeo e Fila",
         mt0Desc: "Cores dinâmicas da capa, opção de vídeo da música, fila reordenável por arraste, velocidade, sleep timer e Rádio Infinita.",
         mt1Title: "Karaokê e Tradução no Aparelho",
@@ -1564,6 +1573,8 @@
         shotAlbum: "Detalle del Álbum",
         shotOnboarding: "Onboarding",
         shotDesktop: "Escritorio (Linux)",
+        shotDesktopVideo: "Video y Letra",
+        shotDesktopTranslation: "Video, Letra y Traducción",
         mt0Title: "Reproductor, Vídeo y Cola",
         mt0Desc: "Colores dinámicos, vídeo opcional de la pista, cola reordenable, velocidad, temporizador y Radio Infinita.",
         mt1Title: "Karaoke y Traducción en el Dispositivo",
@@ -1625,7 +1636,15 @@
       { src: "screenshots/library.png", key: "shotLibrary" },
       { src: "screenshots/equalizer.png", key: "shotEqualizer" },
       { src: "screenshots/settings.png", key: "shotSettings" },
-      { src: "screenshots/desktop-home.png", key: "shotDesktop" }
+      { src: "screenshots/desktop-home.png", key: "shotDesktop" },
+      { src: "screenshots/desktop-video-lyrics.jpg", key: "shotDesktopVideo" },
+      { src: "screenshots/desktop-video-translation.jpg", key: "shotDesktopTranslation" }
+    ];
+
+    const desktopTour = [
+      { src: "screenshots/desktop-home.png", lbIdx: 9 },
+      { src: "screenshots/desktop-video-lyrics.jpg", lbIdx: 10 },
+      { src: "screenshots/desktop-video-translation.jpg", lbIdx: 11 }
     ];
 
     const mobileTour = [
@@ -1639,6 +1658,7 @@
     ];
 
     let currentLang = "en";
+    let activeDesktopIdx = 0;
     let activeMobileIdx = 0;
     let currentLightboxIdx = 0;
 
@@ -1710,12 +1730,23 @@
       });
     });
 
+    // Desktop tour pills
+    function selectDesktopTour(idx) {
+      activeDesktopIdx = idx;
+      const item = desktopTour[idx];
+      document.querySelectorAll("[data-d]").forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.getElementById("dt-img").src = item.src;
+    }
+    document.querySelectorAll("[data-d]").forEach(btn => {
+      btn.addEventListener("click", () => selectDesktopTour(Number(btn.getAttribute("data-d"))));
+    });
+
     // Mobile tour pills
     function selectMobileTour(idx) {
       activeMobileIdx = idx;
       const item = mobileTour[idx];
       const dict = translations[currentLang] || translations.en;
-      document.querySelectorAll(".tour-pill").forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.querySelectorAll("[data-m]").forEach((b, i) => b.classList.toggle("active", i === idx));
       const t = document.getElementById("mt-title");
       const d = document.getElementById("mt-desc");
       t.setAttribute("data-i18n", item.titleKey);
@@ -1724,7 +1755,7 @@
       d.textContent = dict[item.descKey] || "";
       document.getElementById("mt-img").src = item.src;
     }
-    document.querySelectorAll(".tour-pill").forEach(btn => {
+    document.querySelectorAll("[data-m]").forEach(btn => {
       btn.addEventListener("click", () => selectMobileTour(Number(btn.getAttribute("data-m"))));
     });
 

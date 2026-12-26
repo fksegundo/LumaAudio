@@ -50,8 +50,17 @@ class _StubRelatedSearch implements MusicSearchClient {
 }
 
 void main() {
-  test('computes affinity profile, filters disliked tracks, and builds local mixes',
-      () async {
+  test('three mixes stay populated when the available library is small', () {
+    const first = TrackModel(id: 'one', title: 'One', artist: 'Artist');
+    const second = TrackModel(id: 'two', title: 'Two', artist: 'Artist');
+    final mixes = completeHomeMixes([], [first, second]);
+    expect(mixes, hasLength(3));
+    for (final mix in mixes) {
+      expect(mix.tracks.map((track) => track.id).toSet(), {'one', 'two'});
+    }
+  });
+
+  test('computes affinity profile, filters disliked tracks, and builds local mixes', () async {
     final db = AppDatabase(NativeDatabase.memory());
     final repo = LibraryRepository(db);
     final engine = LocalRecommendationEngine(
@@ -104,6 +113,7 @@ void main() {
     expect(radio.first.artist, 'Architects');
 
     final home = await engine.buildHomeRecommendations();
+    expect(home.mixes, hasLength(3));
     for (final mix in home.mixes) {
       expect(mix.tracks.length, greaterThanOrEqualTo(30));
     }

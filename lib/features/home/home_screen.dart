@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/luma_theme.dart';
 import '../../core/utils/string_similarity.dart';
 import '../../data/models/ai_recommendations.dart';
+import '../../services/recommendation/local_recommendation_engine.dart';
 import '../../core/widgets/luma_brand.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../ai/create_ai_playlist_sheet.dart';
@@ -41,7 +43,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _refreshAiFeed() async {
     setState(() => _refreshingAi = true);
     try {
-      final aiEnabled = ref.read(aiRecommendationsEnabledProvider).value ?? false;
+      final aiEnabled =
+          ref.read(aiRecommendationsEnabledProvider).value ?? false;
       if (aiEnabled) {
         await ref
             .read(aiRecommendationServiceProvider)
@@ -62,9 +65,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _openMix(AiMixModel mix) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => MixDetailScreen(mix: mix)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => MixDetailScreen(mix: mix)));
   }
 
   List<String?> _pickMixCovers(List<AiMixModel> mixes) {
@@ -108,6 +111,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final playlists = ref.watch(playlistsProvider).value ?? const [];
+    final activePlaylistId = ref.watch(activePlaylistIdProvider).value;
+    final isPlaying = ref.watch(isPlayingProvider).value ?? false;
     final mosaicMap = ref.watch(playlistMosaicCoversProvider).value ?? const {};
     final recentTracks = ref.watch(recentTracksProvider).value ?? const [];
     final downloaded = ref.watch(downloadedTracksProvider).value ?? const [];
@@ -116,13 +121,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final aiConfigured = ref.watch(aiConfiguredProvider);
     final aiFeedAsync = ref.watch(aiHomeFeedProvider);
     final localRecAsync = ref.watch(localHomeRecommendationsProvider);
-    final effectiveFeedAsync = aiConfigured
+    final catalog = ref.watch(homeCatalogTracksProvider).value ?? const [];
+    final local = localRecAsync.value;
+    final ai = aiConfigured ? aiFeedAsync.value : null;
+    final mixes = completeHomeMixes(
+      [...?ai?.mixes, ...?local?.mixes],
+      [
+        ...?local?.discoverTracks,
+        ...?ai?.discoverTracks,
+        ...catalog,
+      ],
+    );
+    final effectiveFeedAsync = mixes.isNotEmpty
+        ? AsyncData(
+            AiHomeFeed(
+              headline: ai?.headline ?? '',
+              mixes: mixes,
+              discoverTracks:
+                  ai?.discoverTracks ?? local?.discoverTracks ?? const [],
+              modelUsed: ai?.modelUsed ?? 'local',
+              generatedAt: ai?.generatedAt ?? DateTime.now(),
+            ),
+          )
+        : aiConfigured
         ? aiFeedAsync
         : localRecAsync.whenData(
-            (local) => AiHomeFeed(
+            (value) => AiHomeFeed(
               headline: '',
-              mixes: local.mixes,
-              discoverTracks: local.discoverTracks,
+              mixes: value.mixes,
+              discoverTracks: value.discoverTracks,
               modelUsed: 'local',
               generatedAt: DateTime.now(),
             ),
@@ -135,20 +162,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       required String rawName,
       String? thumbnailUrl,
     }) {
-      if (dashboardArtists.length >= 10) return;
       final displayName = rawName
-          .split(RegExp(r',|;|&|\bfeat\.?\b|\bpart\.?\b', caseSensitive: false))
+          .split(RegExp(r',|;|\bfeat\.?\b|\bpart\.?\b', caseSensitive: false))
           .first
           .trim();
       if (displayName.isEmpty) return;
       final key = normalizeArtistName(displayName);
       if (key.isEmpty || !seenArtists.add(key)) return;
       dashboardArtists.add(
-        _HomeArtistItem(
-          id: id,
-          name: displayName,
-          thumbnailUrl: thumbnailUrl,
-        ),
+        _HomeArtistItem(id: id, name: displayName, thumbnailUrl: thumbnailUrl),
       );
     }
 
@@ -165,6 +187,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         thumbnailUrl: track.thumbnailUrl,
       );
     }
+    for (final track in catalog) {
+      addDashboardArtist(
+        rawName: track.artist,
+        thumbnailUrl: track.thumbnailUrl,
+      );
+    }
+    for (final mix in mixes) {
+      for (final track in mix.tracks) {
+        addDashboardArtist(
+          rawName: track.artist,
+          thumbnailUrl: track.thumbnailUrl,
+        );
+      }
+    }
     final aiDiscover = effectiveFeedAsync.value?.discoverTracks ?? const [];
     for (final track in aiDiscover) {
       addDashboardArtist(
@@ -174,7 +210,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     final feedValue = effectiveFeedAsync.value;
-    final showMadeForYou = effectiveFeedAsync.isLoading ||
+    final showMadeForYou =
+        effectiveFeedAsync.isLoading ||
         effectiveFeedAsync.hasError ||
         (feedValue != null &&
             (feedValue.mixes.isNotEmpty ||
@@ -249,85 +286,125 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 4),
-              SizedBox(
-                height: 182 * uiScale,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: playlists.length > 8 ? 8 : playlists.length,
-                  separatorBuilder: (_, _) => SizedBox(width: 14 * uiScale),
-                  itemBuilder: (context, index) {
-                    final playlist = playlists[index];
-                    final mosaic = mosaicMap[playlist.id] ?? const <String>[];
-                    return SizedBox(
-                      width: 136 * uiScale,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () =>
-                            context.go('/library/playlist/${playlist.id}'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Stack(
-                              children: [
-                                PlaylistCoverWidget(
-                                  coverUrl: playlist.coverUrl,
-                                  playlistName: playlist.name,
-                                  mosaicTrackUrls: mosaic,
-                                  size: 136 * uiScale,
-                                  radius: 12,
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: Material(
-                                    color: Colors.black.withValues(alpha: 0.62),
+              _HorizontalHomeStrip(
+                itemCount: playlists.length,
+                height: 222 * uiScale,
+                spacing: 14 * uiScale,
+                itemBuilder: (context, index) {
+                  final playlist = playlists[index];
+                  final mosaic = mosaicMap[playlist.id] ?? const <String>[];
+                  final isActive = playlist.id == activePlaylistId;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 148 * uiScale,
+                    padding: EdgeInsets.all(6 * uiScale),
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? LumaColors.accent.withValues(alpha: 0.12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isActive
+                            ? LumaColors.accent
+                            : Colors.transparent,
+                        width: 1.8,
+                      ),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () =>
+                          context.go('/library/playlist/${playlist.id}'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Stack(
+                            children: [
+                              PlaylistCoverWidget(
+                                coverUrl: playlist.coverUrl,
+                                playlistName: playlist.name,
+                                mosaicTrackUrls: mosaic,
+                                size: 132 * uiScale,
+                                radius: 11,
+                              ),
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.62),
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: InkWell(
                                     borderRadius: BorderRadius.circular(7),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(7),
-                                      onTap: () => showEditPlaylistCoverModal(
-                                        context,
-                                        playlist: playlist,
-                                        mosaicTrackUrls: mosaic,
-                                      ),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(5),
-                                        child: Icon(
-                                          Icons.edit_outlined,
-                                          size: 14,
-                                          color: Colors.white,
-                                        ),
+                                    onTap: () => showEditPlaylistCoverModal(
+                                      context,
+                                      playlist: playlist,
+                                      mosaicTrackUrls: mosaic,
+                                    ),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(5),
+                                      child: Icon(
+                                        Icons.edit_outlined,
+                                        size: 14,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 7),
-                            Text(
-                              playlist.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13.5 * uiScale,
                               ),
+                              if (isActive)
+                                Positioned(
+                                  bottom: 6,
+                                  left: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: LumaColors.accent,
+                                      borderRadius: BorderRadius.circular(8),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.45,
+                                          ),
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      isPlaying
+                                          ? Icons.graphic_eq_rounded
+                                          : Icons.pause_rounded,
+                                      size: 15,
+                                      color: const Color(0xFF06080D),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            playlist.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13 * uiScale,
+                              color: isActive ? LumaColors.accent : null,
                             ),
-                            const SizedBox(height: 1),
-                            Text(
-                              l10n.homeTrackCount(playlist.trackCount),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: LumaColors.textSecondary,
-                                fontSize: 12 * uiScale,
-                              ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            l10n.homeTrackCount(playlist.trackCount),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: LumaColors.textSecondary,
+                              fontSize: 11.5 * uiScale,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ],
 
@@ -369,20 +446,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 4),
-              SizedBox(
-                height: 86 * uiScale,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: mixes.length,
-                  separatorBuilder: (_, _) => SizedBox(width: 14 * uiScale),
-                  itemBuilder: (context, index) => _MixCard(
-                    mix: mixes[index],
-                    cover: mixCovers[index],
-                    colors: _moodColors(mixes[index].mood),
-                    width: 290 * uiScale,
-                    scale: uiScale,
-                    onTap: () => _openMix(mixes[index]),
-                  ),
+              _HomeGrid(
+                itemCount: mixes.length,
+                tileWidth: 250 * uiScale,
+                maxVisibleRows: 2,
+                tileHeight: (screenWidth >= 1440 ? 132 : 112) * uiScale,
+                spacing: 14 * uiScale,
+                itemBuilder: (context, index) => _MixCard(
+                  mix: mixes[index],
+                  cover: mixCovers[index],
+                  colors: _moodColors(mixes[index].mood),
+                  width: 290 * uiScale,
+                  scale: uiScale,
+                  onTap: () => _openMix(mixes[index]),
                 ),
               ),
             ],
@@ -398,23 +474,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              SizedBox(
-                height: 98 * uiScale,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: dashboardArtists.length,
-                  separatorBuilder: (_, _) => SizedBox(width: 20 * uiScale),
-                  itemBuilder: (context, index) {
-                    final item = dashboardArtists[index];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => openArtistPage(
-                        context,
-                        artistId: item.id,
-                        artistName: item.name,
-                      ),
-                      child: SizedBox(
-                        width: 82 * uiScale,
+              _HorizontalHomeStrip(
+                itemCount: dashboardArtists.length,
+                height: 152 * uiScale,
+                spacing: 14 * uiScale,
+                itemBuilder: (context, index) {
+                  final item = dashboardArtists[index];
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => openArtistPage(
+                      context,
+                      artistId: item.id,
+                      artistName: item.name,
+                    ),
+                    child: SizedBox(
+                      width: 102 * uiScale,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4 * uiScale),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -426,20 +502,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const SizedBox(height: 5),
                             Text(
                               item.name,
-                              maxLines: 1,
+                              maxLines: 3,
+                              softWrap: true,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12 * uiScale,
                                 fontWeight: FontWeight.w600,
+                                height: 1.15,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ],
           ],
@@ -495,49 +573,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
                 ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final playlist = playlists[index];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () =>
-                          context.go('/library/playlist/${playlist.id}'),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: LumaColors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Row(
-                          children: [
-                            PlaylistCoverWidget(
-                              coverUrl: playlist.coverUrl,
-                              playlistName: playlist.name,
-                              mosaicTrackUrls:
-                                  mosaicMap[playlist.id] ?? const [],
-                              size: 56,
-                              radius: 0,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                playlist.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
-                                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final playlist = playlists[index];
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => context.go('/library/playlist/${playlist.id}'),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: LumaColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Row(
+                        children: [
+                          PlaylistCoverWidget(
+                            coverUrl: playlist.coverUrl,
+                            playlistName: playlist.name,
+                            mosaicTrackUrls: mosaicMap[playlist.id] ?? const [],
+                            size: 56,
+                            radius: 0,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              playlist.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
                               ),
                             ),
-                            const SizedBox(width: 6),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                       ),
-                    );
-                  },
-                  childCount: playlists.length > 6 ? 6 : playlists.length,
-                ),
+                    ),
+                  );
+                }, childCount: playlists.length > 6 ? 6 : playlists.length),
               ),
             ),
           ],
@@ -604,169 +677,175 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
           // AI Personalized Home section
           if (showMadeForYou)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 8, 6),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.auto_awesome_rounded,
-                    color: LumaColors.accent,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.homeMadeForYou,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: _refreshingAi
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: LumaColors.accent,
-                            ),
-                          )
-                        : const Icon(Icons.refresh_rounded, size: 20),
-                    tooltip: l10n.tooltipRefreshRecommendations,
-                    onPressed: _refreshingAi ? null : _refreshAiFeed,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (showMadeForYou)
-          effectiveFeedAsync.when(
-            loading: () => SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                padding: const EdgeInsets.fromLTRB(16, 20, 8, 6),
                 child: Row(
                   children: [
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: LumaColors.accent,
-                      ),
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: LumaColors.accent,
+                      size: 18,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        l10n.homeAnalyzingProfile,
+                        l10n.homeMadeForYou,
                         style: const TextStyle(
-                          color: LumaColors.textSecondary,
-                          fontSize: 13,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                    ),
+                    IconButton(
+                      icon: _refreshingAi
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: LumaColors.accent,
+                              ),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 20),
+                      tooltip: l10n.tooltipRefreshRecommendations,
+                      onPressed: _refreshingAi ? null : _refreshAiFeed,
                     ),
                   ],
                 ),
               ),
             ),
-            error: (err, _) => SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: LumaColors.surface,
-                    borderRadius: BorderRadius.circular(10),
+          if (showMadeForYou)
+            effectiveFeedAsync.when(
+              loading: () => SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.cloud_off_rounded,
-                        color: LumaColors.textSecondary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l10n.homeRecommendationsUnavailable,
-                          style: const TextStyle(
-                            color: LumaColors.textSecondary,
-                            fontSize: 12.5,
-                          ),
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: LumaColors.accent,
                         ),
                       ),
-                      TextButton(
-                        onPressed: _refreshAiFeed,
-                        child: Text(l10n.retry),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.homeAnalyzingProfile,
+                          style: const TextStyle(
+                            color: LumaColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-            data: (feed) => SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (feed.headline.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                      child: Text(
-                        feed.headline,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+              error: (err, _) => SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: LumaColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_rounded,
                           color: LumaColors.textSecondary,
-                          fontSize: 12,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            l10n.homeRecommendationsUnavailable,
+                            style: const TextStyle(
+                              color: LumaColors.textSecondary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _refreshAiFeed,
+                          child: Text(l10n.retry),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              data: (feed) => SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (feed.headline.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Text(
+                          feed.headline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: LumaColors.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
-                    ),
-                  if (feed.mixes.isNotEmpty)
-                    SizedBox(
-                      height: 160,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: feed.mixes.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 12),
-                        itemBuilder: (context, i) => _MixCard(
-                          mix: feed.mixes[i],
-                          cover: _pickMixCovers(feed.mixes)[i],
-                          colors: _moodColors(feed.mixes[i].mood),
-                          width: 160,
-                          compact: true,
-                          onTap: () => _openMix(feed.mixes[i]),
-                          onSave: () => _saveMixAsPlaylist(feed.mixes[i]),
+                    if (feed.mixes.isNotEmpty)
+                      SizedBox(
+                        height: 160,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: feed.mixes.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (context, i) => _MixCard(
+                            mix: feed.mixes[i],
+                            cover: _pickMixCovers(feed.mixes)[i],
+                            colors: _moodColors(feed.mixes[i].mood),
+                            width: 160,
+                            compact: true,
+                            onTap: () => _openMix(feed.mixes[i]),
+                            onSave: () => _saveMixAsPlaylist(feed.mixes[i]),
+                          ),
                         ),
                       ),
-                    ),
-                  if (feed.discoverTracks.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-                      child: Text(
-                        l10n.homeDiscoverForYou,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                    if (feed.discoverTracks.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+                        child: Text(
+                          l10n.homeDiscoverForYou,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                    ...List.generate(
-                      feed.discoverTracks.length,
-                      (i) => TrackTile(
-                        track: feed.discoverTracks[i],
-                        onTap: () => ref
-                            .read(audioHandlerProvider)
-                            .playTracks(feed.discoverTracks, startIndex: i),
+                      ...List.generate(
+                        feed.discoverTracks.length,
+                        (i) => TrackTile(
+                          track: feed.discoverTracks[i],
+                          onTap: () => ref
+                              .read(audioHandlerProvider)
+                              .playTracks(feed.discoverTracks, startIndex: i),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
           if (downloaded.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: Padding(
@@ -791,18 +870,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final track = downloaded[index];
-                  return TrackTile(
-                    track: track,
-                    onTap: () => ref
-                        .read(audioHandlerProvider)
-                        .playTracks(downloaded, startIndex: index),
-                  );
-                },
-                childCount: downloaded.length > 5 ? 5 : downloaded.length,
-              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final track = downloaded[index];
+                return TrackTile(
+                  track: track,
+                  onTap: () => ref
+                      .read(audioHandlerProvider)
+                      .playTracks(downloaded, startIndex: index),
+                );
+              }, childCount: downloaded.length > 5 ? 5 : downloaded.length),
             ),
           ],
           if (recentTracks.isNotEmpty) ...[
@@ -819,18 +895,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final track = recentTracks[index];
-                  return TrackTile(
-                    track: track,
-                    onTap: () => ref
-                        .read(audioHandlerProvider)
-                        .playTracks(recentTracks, startIndex: index),
-                  );
-                },
-                childCount: recentTracks.length,
-              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final track = recentTracks[index];
+                return TrackTile(
+                  track: track,
+                  onTap: () => ref
+                      .read(audioHandlerProvider)
+                      .playTracks(recentTracks, startIndex: index),
+                );
+              }, childCount: recentTracks.length),
             ),
           ],
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -840,16 +913,159 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+class _HorizontalHomeStrip extends StatefulWidget {
+  final int itemCount;
+  final double height;
+  final double spacing;
+  final IndexedWidgetBuilder itemBuilder;
+
+  const _HorizontalHomeStrip({
+    required this.itemCount,
+    required this.height,
+    required this.spacing,
+    required this.itemBuilder,
+  });
+
+  @override
+  State<_HorizontalHomeStrip> createState() => _HorizontalHomeStripState();
+}
+
+class _HorizontalHomeStripState extends State<_HorizontalHomeStrip> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_controller.hasClients) return;
+    final delta = event.scrollDelta.dx != 0
+        ? event.scrollDelta.dx
+        : event.scrollDelta.dy;
+    if (delta == 0) return;
+    final pos = _controller.position;
+    if (pos.maxScrollExtent <= 0) return;
+    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
+    if (target != pos.pixels) {
+      _controller.jumpTo(target);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: widget.height,
+      child: Listener(
+        onPointerSignal: _handlePointerSignal,
+        child: Scrollbar(
+          controller: _controller,
+          thumbVisibility: true,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              scrollbars: false,
+              dragDevices: {
+                PointerDeviceKind.touch,
+                PointerDeviceKind.mouse,
+                PointerDeviceKind.trackpad,
+              },
+            ),
+            child: ListView.separated(
+              controller: _controller,
+              scrollDirection: Axis.horizontal,
+              primary: false,
+              padding: const EdgeInsets.only(bottom: 12),
+              itemCount: widget.itemCount,
+              separatorBuilder: (_, _) => SizedBox(width: widget.spacing),
+              itemBuilder: widget.itemBuilder,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeGrid extends StatefulWidget {
+  final int itemCount;
+  final double tileWidth;
+  final double tileHeight;
+  final double spacing;
+  final int maxVisibleRows;
+  final IndexedWidgetBuilder itemBuilder;
+  const _HomeGrid({
+    required this.itemCount,
+    required this.tileWidth,
+    required this.tileHeight,
+    required this.spacing,
+    this.maxVisibleRows = 1,
+    required this.itemBuilder,
+  });
+
+  @override
+  State<_HomeGrid> createState() => _HomeGridState();
+}
+
+class _HomeGridState extends State<_HomeGrid> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns =
+          ((constraints.maxWidth - 12 + widget.spacing) /
+                  (widget.tileWidth + widget.spacing))
+              .floor()
+              .clamp(1, widget.itemCount);
+      final rows = (widget.itemCount + columns - 1) ~/ columns;
+      final visibleRows = rows.clamp(1, widget.maxVisibleRows);
+      return SizedBox(
+        height:
+            visibleRows * widget.tileHeight +
+            (visibleRows - 1) * widget.spacing,
+        child: Scrollbar(
+          controller: _controller,
+          thumbVisibility: rows > visibleRows,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(scrollbars: false),
+            child: GridView.builder(
+              controller: _controller,
+              primary: false,
+              padding: EdgeInsets.only(right: rows > visibleRows ? 12 : 0),
+              physics: rows > visibleRows
+                  ? const ClampingScrollPhysics()
+                  : const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisExtent: widget.tileHeight,
+                crossAxisSpacing: widget.spacing,
+                mainAxisSpacing: widget.spacing,
+              ),
+              itemCount: widget.itemCount,
+              itemBuilder: widget.itemBuilder,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _HomeArtistItem {
   final String? id;
   final String name;
   final String? thumbnailUrl;
 
-  const _HomeArtistItem({
-    this.id,
-    required this.name,
-    this.thumbnailUrl,
-  });
+  const _HomeArtistItem({this.id, required this.name, this.thumbnailUrl});
 }
 
 /// Full-bleed cover card for a mix: the artwork fills the whole card.
@@ -923,7 +1139,12 @@ class _MixCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(12 * scale, 8 * scale, 10 * scale, 10 * scale),
+              padding: EdgeInsets.fromLTRB(
+                12 * scale,
+                8 * scale,
+                10 * scale,
+                10 * scale,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

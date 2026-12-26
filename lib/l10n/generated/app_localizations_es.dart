@@ -285,7 +285,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Distribuido bajo la licencia GNU General Public License v3.0 (GPL-3.0).';
 
   @override
-  String get playerNowPlaying => 'REPRODUCIENDO AHORA';
+  String get playerNowPlaying => 'Reproduciendo ahora';
 
   @override
   String get playerOffline => 'Offline';
@@ -306,7 +306,32 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lyricsUnavailable => 'Letra no disponible para esta canción.';
 
   @override
-  String get lyricsSyncedBadge => 'KARAOKE SINCRONIZADO';
+  String get lyricsVideoCaptions => 'Subtítulos del vídeo';
+
+  @override
+  String get lyricsApproximate => 'Sincronización aproximada';
+
+  @override
+  String get lyricsPlaybackVersionWarning =>
+      'El audio se cambió por otra grabación. La letra puede no estar sincronizada.';
+
+  @override
+  String get lyricsTimingWarning =>
+      'La letra puede no estar sincronizada con esta grabación.';
+
+  @override
+  String get lyricsCaptionWarning =>
+      'Los subtítulos pueden contener errores o diferencias de tiempo.';
+
+  @override
+  String get lyricsVersionUnavailable =>
+      'Letra sincronizada no disponible para esta versión.';
+
+  @override
+  String get lyricsUnsynced => 'Letra sin sincronización';
+
+  @override
+  String get lyricsSyncedBadge => 'Karaoke sincronizado';
 
   @override
   String get lyricsTapToSeek => 'Toca para avanzar';
@@ -458,10 +483,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Escucha tu música favorita para ver tu tiempo de escucha, artistas principales y canciones más reproducidas.';
 
   @override
-  String get statsTotalTime => 'TIEMPO TOTAL ESCUCHADO';
+  String get statsTotalTime => 'Tiempo total escuchado';
 
   @override
-  String get statsMonthTime => 'TIEMPO DEL MES';
+  String get statsMonthTime => 'Tiempo del mes';
 
   @override
   String statsRecordedPlays(int count) {
@@ -642,6 +667,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get queueSaveAsPlaylist => 'Guardar cola como playlist';
 
   @override
+  String get queueRemove => 'Quitar de la cola';
+
+  @override
   String get queueClear => 'Limpiar próximas pistas';
 
   @override
@@ -657,6 +685,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsTitle => 'Ajustes';
+
+  @override
+  String get settingsSectionSearch => 'Búsqueda';
+
+  @override
+  String get settingsSearchIncludeVideos => 'Incluir vídeos en la búsqueda';
+
+  @override
+  String get settingsSearchIncludeVideosDescription =>
+      'Añade videoclips y grabaciones en directo a los resultados de canciones.';
 
   @override
   String get settingsSectionDownloads => 'Descargas';
@@ -830,18 +868,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get translateLyrics => 'Traducir letra';
 
   @override
-  String get translationLocal => 'Traducir en este dispositivo';
+  String get windowMinimize => 'Minimizar';
 
   @override
-  String get translationInfo =>
-      'Traduce la letra al idioma de la app en tu dispositivo. Los paquetes de idiomas pueden consumir datos móviles. La letra se queda en el dispositivo. La traducción automática puede contener errores.';
+  String get windowMaximize => 'Maximizar o restaurar';
 
   @override
-  String get translationImport => 'Abrir LRC traducido';
+  String get lyricsPanel => 'Letra';
 
   @override
-  String get translationFailed =>
-      'Traducción no disponible. Prueba un LRC sincronizado.';
+  String get queuePanel => 'Cola';
+
+  @override
+  String get translationFailed => 'No se pudo traducir. Inténtalo de nuevo.';
 
   @override
   String get sameLanguage => 'La letra ya está en el idioma de la app';

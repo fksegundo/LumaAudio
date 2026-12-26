@@ -4,6 +4,66 @@ import '../../data/models/track.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/sources/ytm_innertube_client.dart';
 
+/// Complete the three daily slots using real, deduplicated tracks. Overlap
+/// between mixes is permitted when the available catalog is small.
+List<AiMixModel> completeHomeMixes(
+  List<AiMixModel> preferred,
+  Iterable<TrackModel> available, {
+  int targetSize = 30,
+}) {
+  final pool = <String, TrackModel>{
+    for (final track in available) track.id: track,
+    for (final mix in preferred)
+      for (final track in mix.tracks) track.id: track,
+  }.values.toList();
+  if (pool.isEmpty) return [];
+  final mixes = <AiMixModel>[];
+  final names = <String>{};
+  List<TrackModel> fill(Iterable<TrackModel> seeds, int offset) {
+    final ordered = [...seeds, ...pool.skip(offset), ...pool.take(offset)];
+    final unique = <String, TrackModel>{};
+    for (final track in ordered) {
+      final key =
+          '${normalizeArtistName(track.artist)}|${normalizeTrackTitle(track.title)}';
+      unique.putIfAbsent(key, () => track);
+      if (unique.length >= targetSize) break;
+    }
+    return unique.values.toList();
+  }
+
+  for (final mix in preferred) {
+    if (mixes.length == 3) break;
+    if (mix.tracks.isEmpty || !names.add(mix.title.toLowerCase())) continue;
+    mixes.add(
+      AiMixModel(
+        title: mix.title,
+        subtitle: mix.subtitle,
+        mood: mix.mood,
+        tracks: fill(mix.tracks, (mixes.length * 11) % pool.length),
+      ),
+    );
+  }
+  const fallback = [
+    ('Daily Mix', 'Top tracks for you', 'pop'),
+    ('Favorites Mix', 'More from your favorite artists', 'rock'),
+    ('Discovery Mix', 'Explore your music collection', 'indie'),
+  ];
+  for (final (title, subtitle, mood) in fallback) {
+    if (mixes.length == 3) break;
+    if (!names.add(title.toLowerCase())) continue;
+    final offset = (mixes.length * (pool.length ~/ 3 + 1)) % pool.length;
+    mixes.add(
+      AiMixModel(
+        title: title,
+        subtitle: subtitle,
+        mood: mood,
+        tracks: fill(const [], offset),
+      ),
+    );
+  }
+  return mixes;
+}
+
 enum DayTimeSlot { morning, afternoon, evening, night }
 
 class LocalTasteProfile {
@@ -105,10 +165,9 @@ class LocalRecommendationEngine {
       addArtistScore(a.name, 12.0);
     }
 
-    final sortedArtistKeys = artistScores.entries
-        .where((e) => e.value > 0)
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final sortedArtistKeys =
+        artistScores.entries.where((e) => e.value > 0).toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
 
     final topArtists = sortedArtistKeys
         .take(10)
@@ -165,6 +224,7 @@ class LocalRecommendationEngine {
     const minimumMixTracks = 30;
     final distinct = <AiMixModel>[];
     final usedIds = <String>{};
+    final expandedPool = <TrackModel>[];
 
     Future<List<TrackModel>> expandToMinimum(
       List<TrackModel> seedTracks, {
@@ -175,10 +235,7 @@ class LocalRecommendationEngine {
       final seenIds = <String>{};
       final seenTitles = <String>{};
 
-      bool addTrack(
-        TrackModel track, {
-        bool isSeed = false,
-      }) {
+      bool addTrack(TrackModel track, {bool isSeed = false}) {
         if (results.length >= minimumMixTracks) return false;
         if (!isSeed && fillerExcludeIds.contains(track.id)) return false;
         final normTitle = normalizeTrackTitle(track.title);
@@ -250,7 +307,8 @@ class LocalRecommendationEngine {
         fillerExcludeIds: usedIds,
         useLibraryBackfill: useLibraryBackfill,
       );
-      if (expanded.length < minimumMixTracks) return;
+      expandedPool.addAll(expanded);
+      if (expanded.isEmpty) return;
       final overlap = expanded.where((t) => usedIds.contains(t.id)).length;
       if (overlap / expanded.length >= 0.5) return;
       distinct.add(
@@ -316,9 +374,11 @@ class LocalRecommendationEngine {
         .map((h) => h.track.id)
         .toSet();
     final forgotten = rankedLibrary
-        .where((t) =>
-            !recentlyPlayedIds.contains(t.id) &&
-            (t.isLiked || (profile.trackScores[t.id] ?? 0) >= 5.0))
+        .where(
+          (t) =>
+              !recentlyPlayedIds.contains(t.id) &&
+              (t.isLiked || (profile.trackScores[t.id] ?? 0) >= 5.0),
+        )
         .take(minimumMixTracks)
         .toList();
 
@@ -336,8 +396,9 @@ class LocalRecommendationEngine {
     final discover = <TrackModel>[];
     if (fetchDiscoverOnline && profile.topArtists.isNotEmpty) {
       final knownIds = allTracks.map((t) => t.id).toSet();
-      final knownTitles =
-          allTracks.map((t) => normalizeTrackTitle(t.title)).toSet();
+      final knownTitles = allTracks
+          .map((t) => normalizeTrackTitle(t.title))
+          .toSet();
       final rawCandidates = <TrackModel>[];
 
       for (final artist in profile.topArtists.take(3)) {
@@ -359,7 +420,9 @@ class LocalRecommendationEngine {
 
     // Not enough listening data for library mixes: build a single mix from the
     // top artist(s) and similar songs.
-    if (distinct.isEmpty && fetchDiscoverOnline && profile.topArtists.isNotEmpty) {
+    if (distinct.isEmpty &&
+        fetchDiscoverOnline &&
+        profile.topArtists.isNotEmpty) {
       final artists = profile.topArtists.take(2).toList();
       final found = <TrackModel>[];
       for (final artist in artists) {
@@ -368,7 +431,10 @@ class LocalRecommendationEngine {
         } catch (_) {}
       }
       final seen = <String>{};
-      final tracks = found.where((t) => seen.add(t.id)).take(minimumMixTracks).toList();
+      final tracks = found
+          .where((t) => seen.add(t.id))
+          .take(minimumMixTracks)
+          .toList();
       await addMix(
         title: 'Mix ${artists.first}',
         subtitle: artists.join(', '),
@@ -379,7 +445,11 @@ class LocalRecommendationEngine {
     }
 
     return LocalHomeRecommendations(
-      mixes: distinct,
+      mixes: completeHomeMixes(distinct, [
+        ...rankedLibrary,
+        ...expandedPool,
+        ...discover,
+      ]),
       discoverTracks: discover,
       forgottenGems: forgotten,
       timeSlot: slot,
@@ -438,15 +508,16 @@ class LocalRecommendationEngine {
       counts[key] = (counts[key] ?? 0) + 1;
       names.putIfAbsent(key, () => name);
     }
-    final topKeys = (counts.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value)))
-        .take(4)
-        .map((e) => e.key)
-        .toList();
+    final topKeys =
+        (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+            .take(4)
+            .map((e) => e.key)
+            .toList();
 
     final existingIds = playlistTracks.map((t) => t.id).toSet();
-    final existingTitles =
-        playlistTracks.map((t) => normalizeTrackTitle(t.title)).toSet();
+    final existingTitles = playlistTracks
+        .map((t) => normalizeTrackTitle(t.title))
+        .toSet();
     final lists = <List<TrackModel>>[];
     for (final key in topKeys) {
       try {
@@ -458,7 +529,9 @@ class LocalRecommendationEngine {
         // Prefer the artist's own songs; only fall back to other results
         // (loosely related) when there are too few of them.
         final own = fresh
-            .where((t) => normalizeArtistName(extractPrimaryArtist(t.artist)) == key)
+            .where(
+              (t) => normalizeArtistName(extractPrimaryArtist(t.artist)) == key,
+            )
             .toList();
         lists.add(
           own.length >= 5

@@ -145,7 +145,7 @@
   "aboutLicenseTitle": "License",
   "aboutLicenseBody": "Distributed under the GNU General Public License v3.0 (GPL-3.0).",
 
-  "playerNowPlaying": "NOW PLAYING",
+  "playerNowPlaying": "Now playing",
   "playerOffline": "Offline",
   "playerStreamingHd": "Streaming • HD",
   "playerQueueTitle": "Play Queue",
@@ -153,7 +153,14 @@
   "lyricsLoading": "Fetching synced lyrics...",
   "lyricsError": "Could not load lyrics right now.",
   "lyricsUnavailable": "Lyrics not available for this track.",
-  "lyricsSyncedBadge": "SYNCED KARAOKE",
+  "lyricsVideoCaptions": "Video captions",
+  "lyricsApproximate": "Approximate timing",
+  "lyricsPlaybackVersionWarning": "Playback switched to another recording. Lyrics may be out of sync.",
+  "lyricsTimingWarning": "The lyrics may be out of sync with this recording.",
+  "lyricsCaptionWarning": "Captions may contain errors or timing differences.",
+  "lyricsVersionUnavailable": "No synced lyrics for this recording.",
+  "lyricsUnsynced": "Unsynced lyrics",
+  "lyricsSyncedBadge": "Synced karaoke",
   "lyricsTapToSeek": "Tap to seek",
 
   "artistLoadError": "Error loading artist: {error}",
@@ -260,8 +267,8 @@
     }
   },
   "statsEmptySubtitle": "Listen to your favorite music to track listening time, top artists, and most played songs.",
-  "statsTotalTime": "TOTAL LISTENING TIME",
-  "statsMonthTime": "MONTHLY LISTENING TIME",
+  "statsTotalTime": "Total listening time",
+  "statsMonthTime": "Monthly listening time",
   "statsRecordedPlays": "{count} plays recorded",
   "@statsRecordedPlays": {
     "placeholders": {
@@ -356,6 +363,7 @@
   "sleepTimerCancel": "Turn off timer",
 
   "queueSaveAsPlaylist": "Save queue as playlist",
+  "queueRemove": "Remove from queue",
   "queueClear": "Clear upcoming queue",
   "queuePlayNextAdded": "\"{title}\" will play next",
   "@queuePlayNextAdded": {
@@ -368,6 +376,9 @@
   "importModeCopy": "Copy",
 
   "settingsTitle": "Settings",
+  "settingsSectionSearch": "Search",
+  "settingsSearchIncludeVideos": "Include videos in search",
+  "settingsSearchIncludeVideosDescription": "Adds music videos and live recordings to song results.",
   "settingsSectionDownloads": "Downloads",
   "settingsSectionLanguage": "Language",
   "settingsLanguageLabel": "App language",
@@ -458,10 +469,11 @@
   "lyricsSourceLanguage": "Original language",
   "detectLanguage": "Detect automatically",
   "translateLyrics": "Translate lyrics",
-  "translationLocal": "Translate on this device",
-  "translationInfo": "Translate lyrics into the app language on-device. Language packs may use mobile data. The lyrics stay on this device. Automatic translations can contain errors.",
-  "translationImport": "Open translated LRC",
-  "translationFailed": "No matching translation. Try a synced LRC file.",
+  "windowMinimize": "Minimize",
+  "windowMaximize": "Maximize or restore",
+  "lyricsPanel": "Lyrics",
+  "queuePanel": "Queue",
+  "translationFailed": "Translation unavailable. Please try again.",
   "sameLanguage": "Already in the app language",
   "hideTranslation": "Hide translation",
   "localFiles": "Local files",

@@ -592,7 +592,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerNowPlaying.
   ///
   /// In en, this message translates to:
-  /// **'NOW PLAYING'**
+  /// **'Now playing'**
   String get playerNowPlaying;
 
   /// No description provided for @playerOffline.
@@ -631,10 +631,52 @@ abstract class AppLocalizations {
   /// **'Lyrics not available for this track.'**
   String get lyricsUnavailable;
 
+  /// No description provided for @lyricsVideoCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Video captions'**
+  String get lyricsVideoCaptions;
+
+  /// No description provided for @lyricsApproximate.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate timing'**
+  String get lyricsApproximate;
+
+  /// No description provided for @lyricsPlaybackVersionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback switched to another recording. Lyrics may be out of sync.'**
+  String get lyricsPlaybackVersionWarning;
+
+  /// No description provided for @lyricsTimingWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics may be out of sync with this recording.'**
+  String get lyricsTimingWarning;
+
+  /// No description provided for @lyricsCaptionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Captions may contain errors or timing differences.'**
+  String get lyricsCaptionWarning;
+
+  /// No description provided for @lyricsVersionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No synced lyrics for this recording.'**
+  String get lyricsVersionUnavailable;
+
+  /// No description provided for @lyricsUnsynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced lyrics'**
+  String get lyricsUnsynced;
+
   /// No description provided for @lyricsSyncedBadge.
   ///
   /// In en, this message translates to:
-  /// **'SYNCED KARAOKE'**
+  /// **'Synced karaoke'**
   String get lyricsSyncedBadge;
 
   /// No description provided for @lyricsTapToSeek.
@@ -880,13 +922,13 @@ abstract class AppLocalizations {
   /// No description provided for @statsTotalTime.
   ///
   /// In en, this message translates to:
-  /// **'TOTAL LISTENING TIME'**
+  /// **'Total listening time'**
   String get statsTotalTime;
 
   /// No description provided for @statsMonthTime.
   ///
   /// In en, this message translates to:
-  /// **'MONTHLY LISTENING TIME'**
+  /// **'Monthly listening time'**
   String get statsMonthTime;
 
   /// No description provided for @statsRecordedPlays.
@@ -1201,6 +1243,12 @@ abstract class AppLocalizations {
   /// **'Save queue as playlist'**
   String get queueSaveAsPlaylist;
 
+  /// No description provided for @queueRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get queueRemove;
+
   /// No description provided for @queueClear.
   ///
   /// In en, this message translates to:
@@ -1230,6 +1278,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get settingsTitle;
+
+  /// No description provided for @settingsSectionSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get settingsSectionSearch;
+
+  /// No description provided for @settingsSearchIncludeVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Include videos in search'**
+  String get settingsSearchIncludeVideos;
+
+  /// No description provided for @settingsSearchIncludeVideosDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds music videos and live recordings to song results.'**
+  String get settingsSearchIncludeVideosDescription;
 
   /// No description provided for @settingsSectionDownloads.
   ///
@@ -1525,28 +1591,34 @@ abstract class AppLocalizations {
   /// **'Translate lyrics'**
   String get translateLyrics;
 
-  /// No description provided for @translationLocal.
+  /// No description provided for @windowMinimize.
   ///
   /// In en, this message translates to:
-  /// **'Translate on this device'**
-  String get translationLocal;
+  /// **'Minimize'**
+  String get windowMinimize;
 
-  /// No description provided for @translationInfo.
+  /// No description provided for @windowMaximize.
   ///
   /// In en, this message translates to:
-  /// **'Translate lyrics into the app language on-device. Language packs may use mobile data. The lyrics stay on this device. Automatic translations can contain errors.'**
-  String get translationInfo;
+  /// **'Maximize or restore'**
+  String get windowMaximize;
 
-  /// No description provided for @translationImport.
+  /// No description provided for @lyricsPanel.
   ///
   /// In en, this message translates to:
-  /// **'Open translated LRC'**
-  String get translationImport;
+  /// **'Lyrics'**
+  String get lyricsPanel;
+
+  /// No description provided for @queuePanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get queuePanel;
 
   /// No description provided for @translationFailed.
   ///
   /// In en, this message translates to:
-  /// **'No matching translation. Try a synced LRC file.'**
+  /// **'Translation unavailable. Please try again.'**
   String get translationFailed;
 
   /// No description provided for @sameLanguage.

@@ -218,6 +218,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final wifiOnly = ref.watch(wifiOnlyDownloadsProvider).value ?? true;
+    final includeVideos = ref.watch(searchIncludeVideosProvider).value ?? false;
     final aiEnabled =
         ref.watch(aiRecommendationsEnabledProvider).value ?? false;
     final apiKey = ref.watch(openRouterApiKeyProvider).asData?.value;
@@ -230,6 +231,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          _SectionLabel(l10n.settingsSectionSearch),
+          SwitchListTile(
+            value: includeVideos,
+            activeThumbColor: LumaColors.accent,
+            title: Text(l10n.settingsSearchIncludeVideos),
+            subtitle: Text(
+              l10n.settingsSearchIncludeVideosDescription,
+              style: const TextStyle(color: LumaColors.textSecondary),
+            ),
+            onChanged: (value) => repo.setSearchIncludeVideos(value),
+          ),
+          const Divider(height: 24),
           _SectionLabel(l10n.settingsSectionDownloads),
           ListTile(
             leading: const Icon(Icons.equalizer_rounded),
@@ -355,7 +368,7 @@ class _SectionLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: const TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
