@@ -47,14 +47,17 @@ android {
     buildTypes {
         release {
             val isCi = System.getenv("CI") == "true"
+            val isReleaseTask = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
             if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
-            } else if (isCi) {
+            } else if (isCi && isReleaseTask) {
                 throw GradleException(
                     "Release keystore missing in CI: provide android/key.properties via GitHub Secrets."
                 )
             } else {
-                // Local development fallback so `flutter run --release` works without a keystore.
+                // Fallback for local development and CI debug-only checks without a release keystore.
                 signingConfig = signingConfigs.getByName("debug")
             }
             proguardFiles(
