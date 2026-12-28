@@ -17,6 +17,7 @@ class ResolvedAudioStream {
   final DateTime expiresAt;
   final Map<String, String> headers;
   final bool hasPoToken;
+  final String source;
 
   const ResolvedAudioStream({
     required this.url,
@@ -27,6 +28,7 @@ class ResolvedAudioStream {
     required this.expiresAt,
     this.headers = const {},
     this.hasPoToken = false,
+    this.source = '',
   });
 
   bool get isExpired => DateTime.now().isAfter(expiresAt);
@@ -38,6 +40,7 @@ abstract class AudioStreamResolver {
     bool forceRefresh = false,
   });
   void invalidate(String videoId);
+  void markGated(String videoId, ResolvedAudioStream stream);
   void dispose();
 }
 
@@ -55,6 +58,9 @@ class YtStreamResolver implements AudioStreamResolver {
   final PoTokenBridge _poTokenBridge;
   final bool _ownsClient;
   final Map<String, ResolvedAudioStream> _cache = {};
+  final Map<String, DateTime> _gatedUntil = {};
+
+  static const Duration _gateCooldown = Duration(minutes: 30);
 
   YtStreamResolver({Dio? dio, YoutubeExplode? yt, PoTokenBridge? poTokenBridge})
     : _dio =
@@ -86,84 +92,92 @@ class YtStreamResolver implements AudioStreamResolver {
 
     // Strategy 1: Native NewPipeExtractor (unlocks full-track streaming &
     // offline downloads past YouTube's 1 MB unauthenticated gate).
-    try {
-      final webStream = await _poTokenBridge.extractAudioStream(videoId);
-      if (webStream != null) {
-        final ext = _extensionForMime(webStream.mimeType);
-        final bitrate = webStream.bitrate > 0 ? webStream.bitrate : 160000;
-        // ignore: avoid_print
-        print(
-          '[LumaPoToken] Resolved $videoId via native extractor: mime=${webStream.mimeType} br=${bitrate ~/ 1000}kbps total=${webStream.totalBytes} hasPot=${webStream.hasPoToken}',
-        );
-        final resolved = ResolvedAudioStream(
-          url: webStream.url,
-          mimeType: webStream.mimeType,
-          fileExtension: ext,
-          bitrate: bitrate,
-          totalBytes: webStream.totalBytes,
-          expiresAt: DateTime.now().add(_cacheTtl),
-          headers: webStream.toHeaders(),
-          hasPoToken: webStream.hasPoToken,
-        );
-        final validated = await _validateStream(resolved);
-        if (validated != null) {
-          _cache[videoId] = validated;
-          return validated;
+    if (!_isGated('newpipe')) {
+      try {
+        final webStream = await _poTokenBridge.extractAudioStream(videoId);
+        if (webStream != null) {
+          final ext = _extensionForMime(webStream.mimeType);
+          final bitrate = webStream.bitrate > 0 ? webStream.bitrate : 160000;
+          // ignore: avoid_print
+          print(
+            '[LumaPoToken] Resolved $videoId via native extractor: mime=${webStream.mimeType} br=${bitrate ~/ 1000}kbps total=${webStream.totalBytes} hasPot=${webStream.hasPoToken}',
+          );
+          final resolved = ResolvedAudioStream(
+            url: webStream.url,
+            mimeType: webStream.mimeType,
+            fileExtension: ext,
+            bitrate: bitrate,
+            totalBytes: webStream.totalBytes,
+            expiresAt: DateTime.now().add(_cacheTtl),
+            headers: webStream.toHeaders(),
+            hasPoToken: webStream.hasPoToken,
+            source: 'newpipe',
+          );
+          final validated = await _validateStream(resolved);
+          if (validated != null) {
+            _cache[videoId] = validated;
+            return validated;
+          }
         }
+      } catch (e) {
+        lastError = e;
       }
-    } catch (e) {
-      lastError = e;
     }
 
     // Strategy 2: VISIONOS through youtube_explode. Unlike the mobile clients,
     // these URLs currently keep serving ranges past YouTube's ±1 MB cold-start
     // allowance without requiring a proof-of-origin token.
-    try {
-      final visionos = await _validateStream(
-        await _resolveViaYoutubeExplode(videoId, [
-          preferredYoutubeManifestClient,
-        ]),
-      );
-      if (visionos != null) {
-        // ignore: avoid_print
-        print(
-          '[LumaStream] Resolved $videoId via VISIONOS: total=${visionos.totalBytes}',
+    if (!_isGated('visionos')) {
+      try {
+        final visionos = await _validateStream(
+          await _resolveViaYoutubeExplode(videoId, [
+            preferredYoutubeManifestClient,
+          ], 'visionos'),
         );
-        _cache[videoId] = visionos;
-        return visionos;
+        if (visionos != null) {
+          // ignore: avoid_print
+          print(
+            '[LumaStream] Resolved $videoId via VISIONOS: total=${visionos.totalBytes}',
+          );
+          _cache[videoId] = visionos;
+          return visionos;
+        }
+      } catch (e) {
+        lastError = e;
       }
-    } catch (e) {
-      lastError = e;
     }
 
     // Strategy 3: Direct InnerTube ANDROID player endpoint (fast fallback).
-    try {
-      final direct = await _validateStream(
-        await _resolveViaInnerTubeAndroid(videoId),
-      );
-      if (direct != null) {
-        // ignore: avoid_print
-        print(
-          '[LumaStream] Fallback InnerTube ANDROID for $videoId: total=${direct.totalBytes}',
+    if (!_isGated('innertube_android')) {
+      try {
+        final direct = await _validateStream(
+          await _resolveViaInnerTubeAndroid(videoId),
         );
-        _cache[videoId] = direct;
-        return direct;
+        if (direct != null) {
+          // ignore: avoid_print
+          print(
+            '[LumaStream] Fallback InnerTube ANDROID for $videoId: total=${direct.totalBytes}',
+          );
+          _cache[videoId] = direct;
+          return direct;
+        }
+      } catch (e) {
+        lastError = e;
       }
-    } catch (e) {
-      lastError = e;
     }
 
     // Strategy 4: youtube_explode_dart client rotation.
-    final clientsToTry = <List<YoutubeApiClient>>[
-      [YoutubeApiClient.ios],
-      [YoutubeApiClient.androidVr],
-      [YoutubeApiClient.tv],
+    final clientsToTry = <(List<YoutubeApiClient>, String)>[
+      ([YoutubeApiClient.ios], 'ios'),
+      ([YoutubeApiClient.androidVr], 'android_vr'),
+      ([YoutubeApiClient.tv], 'tv'),
     ];
 
-    for (final clients in clientsToTry) {
+    for (final (clients, source) in clientsToTry) {
+      if (_isGated(source)) continue;
       try {
         final resolved = await _validateStream(
-          await _resolveViaYoutubeExplode(videoId, clients),
+          await _resolveViaYoutubeExplode(videoId, clients, source),
         );
         if (resolved == null) continue;
         _cache[videoId] = resolved;
@@ -173,14 +187,38 @@ class YtStreamResolver implements AudioStreamResolver {
       }
     }
 
+    if (_gatedUntil.isNotEmpty) {
+      _gatedUntil.clear();
+      return resolve(videoId, forceRefresh: true);
+    }
     throw StateError(
       'Não foi possível resolver o áudio para $videoId: ${lastError ?? 'sem streams disponíveis'}',
     );
   }
 
+  bool _isGated(String source) {
+    final until = _gatedUntil[source];
+    if (until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _gatedUntil.remove(source);
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  void markGated(String videoId, ResolvedAudioStream stream) {
+    if (stream.source.isNotEmpty) {
+      _gatedUntil[stream.source] = DateTime.now().add(_gateCooldown);
+      _cache.removeWhere((_, s) => s.source == stream.source);
+    }
+    _cache.remove(videoId);
+  }
+
   Future<ResolvedAudioStream?> _resolveViaYoutubeExplode(
     String videoId,
     List<YoutubeApiClient> clients,
+    String source,
   ) async {
     final manifest = await _yt.videos.streamsClient.getManifest(
       videoId,
@@ -216,6 +254,7 @@ class YtStreamResolver implements AudioStreamResolver {
       bitrate: selected.bitrate.bitsPerSecond,
       totalBytes: selected.size.totalBytes,
       expiresAt: DateTime.now().add(_cacheTtl),
+      source: source,
     );
   }
 
@@ -353,6 +392,7 @@ class YtStreamResolver implements AudioStreamResolver {
       totalBytes: contentLength,
       expiresAt: DateTime.now().add(_cacheTtl),
       headers: const {'User-Agent': _androidUserAgent},
+      source: 'innertube_android',
     );
   }
 

@@ -20,6 +20,7 @@ import '../recommendation/local_recommendation_engine.dart';
 import 'equalizer_controller.dart';
 import 'crossfade.dart';
 import 'ranged_audio_source.dart';
+import 'stream_recovery.dart';
 import 'video_playback_adapter.dart';
 
 enum RepeatModeOption { off, all, one }
@@ -74,7 +75,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
             _alternateBeforeVideo = _alternatePlayback.value;
             _foreground.add(video);
             _alternatePlayback.add(false);
-            await video.setVolume(_baseVolume);
+            await video.setVolume(_outputVolume);
             if (wasPlaying) unawaited(video.play());
             attached = true;
           } catch (_) {
@@ -114,7 +115,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
           _foreground.add(audio);
           _alternatePlayback.add(_alternateBeforeVideo);
           await audio.setSpeed(speed);
-          await audio.setVolume(_baseVolume);
+          await audio.setVolume(_outputVolume);
           await audio.seek(position);
           if (resume && playing) unawaited(audio.play());
         })
@@ -137,6 +138,14 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   final MusicSearchClient? _musicSearch;
   final LocalRecommendationEngine? _recommendationEngine;
   double _baseVolume = 1.0;
+  bool _resumeAfterInterruption = false;
+  bool _ducked = false;
+  String? _streamVideoId;
+  String? _preparedVideoId;
+  int _recoveryAttempts = 0;
+  bool _recovering = false;
+
+  double get _outputVolume => _baseVolume * (_ducked ? 0.3 : 1.0);
 
   final BehaviorSubject<List<TrackModel>> _trackQueue =
       BehaviorSubject<List<TrackModel>>.seeded(const []);
@@ -173,6 +182,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   StreamSubscription<PlaybackEvent>? _eventSub;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<PlayerException>? _playerErrorSub;
 
   LumaAudioHandler({
     required this._streamResolver,
@@ -196,8 +206,9 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
             audioPipeline: AudioPipeline(
               androidAudioEffects: [androidEq, androidLoudness],
             ),
+            handleInterruptions: false,
           )
-        : AudioPlayer();
+        : AudioPlayer(handleInterruptions: false);
     _foreground = BehaviorSubject.seeded(primary);
     _equalizerController = EqualizerController(
       repository: _repository,
@@ -226,7 +237,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
       _mix();
       return;
     }
-    await _player.setVolume(_baseVolume);
+    await _player.setVolume(_outputVolume);
   }
 
   Stream<List<TrackModel>> get trackQueueStream => _trackQueue.stream;
@@ -265,6 +276,48 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
 
   List<TrackModel> get currentQueue => _trackQueue.value;
 
+  void _onInterruption(AudioInterruptionEvent event) {
+    if (event.begin) {
+      if (event.type == AudioInterruptionType.duck) {
+        _ducked = true;
+        if (_overlap) {
+          _mix();
+        } else {
+          unawaited(_player.setVolume(_outputVolume));
+        }
+        return;
+      }
+      _ducked = false;
+      final wasPlaying = _player.playing;
+      _resumeAfterInterruption =
+          wasPlaying &&
+          (event.type == AudioInterruptionType.pause || Platform.isIOS);
+      if (wasPlaying) {
+        _cancelMix();
+        unawaited(_player.pause());
+      }
+      _broadcastState(_player.playbackEvent);
+      return;
+    }
+    final resume =
+        _resumeAfterInterruption && event.type == AudioInterruptionType.pause;
+    _resumeAfterInterruption = false;
+    final wasDucked = _ducked;
+    _ducked = false;
+    if (wasDucked || resume) {
+      if (_overlap) {
+        _mix();
+      } else {
+        unawaited(_player.setVolume(_outputVolume));
+      }
+    }
+    if (resume) {
+      unawaited(play());
+    } else {
+      _broadcastState(_player.playbackEvent);
+    }
+  }
+
   Future<void> _init() async {
     await _equalizerController.init();
     if (Platform.isAndroid || Platform.isIOS) {
@@ -273,14 +326,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
         await session.configure(const AudioSessionConfiguration.music());
         await session.setActive(true);
         session.becomingNoisyEventStream.listen((_) => pause());
-        session.interruptionEventStream.listen((event) {
-          if (event.begin) {
-            pause();
-          } else if (event.type == AudioInterruptionType.pause ||
-              event.type == AudioInterruptionType.duck) {
-            play();
-          }
-        });
+        session.interruptionEventStream.listen(_onInterruption);
       } catch (_) {
         // Safe fallback if audio_session is unavailable.
       }
@@ -291,9 +337,21 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
         .listen(
           _broadcastState,
           onError: (Object e, StackTrace st) {
-            _lastError.add(e.toString());
+            unawaited(
+              _recoverStream().then((ok) {
+                if (!ok) _lastError.add(e.toString());
+              }),
+            );
           },
         );
+
+    _playerErrorSub = _foreground.switchMap((p) => p.errorStream).listen((e) {
+      unawaited(
+        _recoverStream().then((ok) {
+          if (!ok) _lastError.add(e.toString());
+        }),
+      );
+    });
 
     _stateSub = _foreground.switchMap((p) => p.playerStateStream).listen((
       state,
@@ -334,7 +392,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
 
   AudioPlayer _newStandby() {
     if (!Platform.isAndroid || _androidAudioEffectsDisabled) {
-      return AudioPlayer();
+      return AudioPlayer(handleInterruptions: false);
     }
     final eq = AndroidEqualizer();
     final gain = AndroidLoudnessEnhancer();
@@ -342,6 +400,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     equalizer.secondaryGain = gain;
     return AudioPlayer(
       audioPipeline: AudioPipeline(androidAudioEffects: [eq, gain]),
+      handleInterruptions: false,
     );
   }
 
@@ -361,9 +420,9 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     final oldPrimary = _player;
     final oldStandby = _standby;
     _standby = null;
-    final clean = AudioPlayer();
+    final clean = AudioPlayer(handleInterruptions: false);
     _foreground.add(clean);
-    await clean.setVolume(_baseVolume);
+    await clean.setVolume(_outputVolume);
     await clean.setSpeed(currentSpeed);
     unawaited(oldPrimary.dispose().catchError((Object _) {}));
     if (oldStandby != null) {
@@ -398,6 +457,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
       final player = _standby ??= _newStandby();
       final path = track.localFilePath;
       var alternate = false;
+      String? videoId;
       if (path != null && await File(path).exists()) {
         if (generation != _mixGeneration) return;
         await player.setAudioSource(AudioSource.file(path));
@@ -407,7 +467,12 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
         if (generation != _mixGeneration) return;
         if (resolved == null) throw StateError('No stream');
         alternate = resolved.alternate;
-        await _setStreamSource(resolved.stream, player);
+        videoId = resolved.videoId;
+        await _setStreamSource(
+          resolved.stream,
+          resolved.videoId,
+          target: player,
+        );
       }
       if (generation != _mixGeneration) return;
       await player.setVolume(0);
@@ -416,6 +481,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
       if (generation == _mixGeneration) {
         _preparedIndex = index;
         _preparedAlternate = alternate;
+        _preparedVideoId = videoId;
       }
     } catch (_) {
       // Normal end-of-track playback can retry, at full volume.
@@ -458,20 +524,21 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
       );
     }
     final gains = crossfadeGains(1 - left / length);
-    unawaited(_player.setVolume(_baseVolume * gains.outgoing));
-    unawaited(other.setVolume(_baseVolume * gains.incoming));
+    unawaited(_player.setVolume(_outputVolume * gains.outgoing));
+    unawaited(other.setVolume(_outputVolume * gains.incoming));
   }
 
   void _cancelMix() {
     _mixGeneration++;
     _mixTimer?.cancel();
     if (_overlap) {
-      unawaited(_player.setVolume(_baseVolume));
+      unawaited(_player.setVolume(_outputVolume));
       unawaited(_standby!.stop());
     }
     _overlap = false;
     _preparedIndex = null;
     _preparedAlternate = false;
+    _preparedVideoId = null;
     _failedPreload = false;
   }
 
@@ -485,6 +552,9 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     _mixGeneration++;
     _overlap = false;
     _preparedIndex = null;
+    _streamVideoId = _preparedVideoId;
+    _preparedVideoId = null;
+    _recoveryAttempts = 0;
     _preResolvingNext = false;
     _alternatePlayback.add(_preparedAlternate);
     _preparedAlternate = false;
@@ -492,7 +562,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     mediaItem.add(_toMediaItem(track));
     _standby = old;
     _foreground.add(next);
-    unawaited(next.setVolume(_baseVolume));
+    unawaited(next.setVolume(_outputVolume));
     unawaited(old.stop());
     await flush;
     await _repository.upsertTrack(track);
@@ -505,7 +575,8 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   }
 
   void _broadcastState(PlaybackEvent event) {
-    final playing = _player.playing;
+    final suppressed = _resumeAfterInterruption && !_player.playing;
+    final playing = _player.playing || suppressed;
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -538,7 +609,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
         playing: playing,
         updatePosition: _player.position,
         bufferedPosition: _player.bufferedPosition,
-        speed: _player.speed,
+        speed: suppressed ? 0.0 : _player.speed,
         queueIndex: _currentIndex.value >= 0 ? _currentIndex.value : null,
       ),
     );
@@ -815,13 +886,13 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     }
   }
 
-  Future<({ResolvedAudioStream stream, bool alternate})?> _resolveWithAlternate(
-    TrackModel track,
-  ) async {
+  Future<({ResolvedAudioStream stream, bool alternate, String videoId})?>
+  _resolveWithAlternate(TrackModel track) async {
     try {
       return (
         stream: await _streamResolver.resolve(track.id),
         alternate: false,
+        videoId: track.id,
       );
     } catch (_) {
       // One retry with fresh stream URL in case a cached URL expired / 403'd.
@@ -830,6 +901,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
         return (
           stream: await _streamResolver.resolve(track.id, forceRefresh: true),
           alternate: false,
+          videoId: track.id,
         );
       } catch (_) {
         // Fallback: search YouTube Music for an alternate playable upload.
@@ -857,6 +929,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
                 forceRefresh: true,
               ),
               alternate: true,
+              videoId: candidate.id,
             );
           } catch (_) {
             continue;
@@ -868,21 +941,70 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   }
 
   Future<void> _setStreamSource(
-    ResolvedAudioStream stream, [
+    ResolvedAudioStream stream,
+    String videoId, {
     AudioPlayer? target,
-  ]) async {
+    Duration? initialPosition,
+  }) async {
     final player = target ?? _player;
     if (stream.hasPoToken) {
       try {
         await player.setAudioSource(
           AudioSource.uri(stream.url, headers: stream.headers),
+          initialPosition: initialPosition,
         );
         return;
       } catch (_) {
         // Fall through to ranged chunked source.
       }
     }
-    await player.setAudioSource(RangedAudioSource(stream));
+    await player.setAudioSource(
+      RangedAudioSource(
+        stream,
+        refresh: (failed, error) async {
+          if (isForbiddenError(error)) {
+            _streamResolver.markGated(videoId, failed);
+          } else {
+            _streamResolver.invalidate(videoId);
+          }
+          return _streamResolver.resolve(videoId, forceRefresh: true);
+        },
+      ),
+      initialPosition: initialPosition,
+    );
+  }
+
+  Future<bool> _recoverStream() async {
+    if (_streamVideoId == null ||
+        _audioBeforeVideo != null ||
+        _recovering ||
+        _isResolving.value ||
+        _recoveryAttempts >= 3) {
+      return false;
+    }
+    _recovering = true;
+    _recoveryAttempts++;
+    final request = _playRequestId;
+    final position = _player.position;
+    final wasPlaying = _player.playing;
+    final id = _streamVideoId!;
+    _cancelMix();
+    _isResolving.add(true);
+    try {
+      _streamResolver.invalidate(id);
+      final stream = await _streamResolver.resolve(id, forceRefresh: true);
+      if (request != _playRequestId) return true;
+      await _setStreamSource(stream, id, initialPosition: position);
+      if (request != _playRequestId) return true;
+      await _player.setVolume(_outputVolume);
+      if (wasPlaying) unawaited(_player.play().catchError((Object _) {}));
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _recovering = false;
+      if (request == _playRequestId) _isResolving.add(false);
+    }
   }
 
   void _rollbackPlaybackState({
@@ -908,14 +1030,19 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
   }) async {
     final targetQueue = candidateQueue ?? _trackQueue.value;
     if (index < 0 || index >= targetQueue.length) return;
-    if (candidateQueue == null && index == _currentIndex.value &&
-        _audioBeforeVideo != null && startPlaying) {
+    if (candidateQueue == null &&
+        index == _currentIndex.value &&
+        _audioBeforeVideo != null &&
+        startPlaying) {
       await seek(Duration.zero);
       unawaited(play());
       return;
     }
 
     _cancelMix();
+    _streamVideoId = null;
+    _recoveryAttempts = 0;
+    _resumeAfterInterruption = false;
     final snapshotQueue = prevQueue ?? List<TrackModel>.from(_trackQueue.value);
     final snapshotIndex = prevIndex ?? _currentIndex.value;
     final snapshotMediaItem = prevMediaItem ?? mediaItem.value;
@@ -951,7 +1078,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
           if (requestId != _playRequestId) return;
           _alternatePlayback.add(false);
           await equalizer.refresh();
-          await _player.setVolume(_baseVolume);
+          await _player.setVolume(_outputVolume);
           if (requestId != _playRequestId) return;
           if (!startPlaying) {
             _isResolving.add(false);
@@ -999,13 +1126,14 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
 
       if (!startPlaying) await _player.pause();
       await _assignSourceWithEffectsFallback(
-        () => _setStreamSource(stream.stream),
+        () => _setStreamSource(stream.stream, stream.videoId),
       );
       if (requestId != _playRequestId) return;
+      _streamVideoId = stream.videoId;
       _alternatePlayback.add(stream.alternate);
 
       await equalizer.refresh();
-      await _player.setVolume(_baseVolume);
+      await _player.setVolume(_outputVolume);
       if (!startPlaying) {
         _isResolving.add(false);
         return;
@@ -1088,6 +1216,18 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
       await _promote(_preparedIndex!);
       return;
     }
+    if (_streamVideoId != null &&
+        _audioBeforeVideo == null &&
+        endedEarly(
+          _player.position,
+          _player.duration ??
+              (currentTrack != null && currentTrack!.durationMs > 0
+                  ? Duration(milliseconds: currentTrack!.durationMs)
+                  : null),
+        ) &&
+        await _recoverStream()) {
+      return;
+    }
     if (_sleepAtEndOfTrack.value) {
       cancelSleepTimer();
       await seek(Duration.zero);
@@ -1120,6 +1260,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
 
   @override
   Future<void> play() async {
+    _resumeAfterInterruption = false;
     await _voicePreparation;
     final track = currentTrack;
     if (track != null &&
@@ -1134,8 +1275,10 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
 
   @override
   Future<void> pause() async {
+    _resumeAfterInterruption = false;
     _cancelMix();
     await _player.pause();
+    _broadcastState(_player.playbackEvent);
   }
 
   @override
@@ -1393,6 +1536,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
 
   @override
   Future<void> stop() async {
+    _resumeAfterInterruption = false;
     await _restoreAudio(resume: false);
     _cancelMix();
     _activePlaylistId.add(null);
@@ -1409,6 +1553,7 @@ class LumaAudioHandler extends BaseAudioHandler with QueueHandler {
     await _eventSub?.cancel();
     await _positionSub?.cancel();
     await _stateSub?.cancel();
+    await _playerErrorSub?.cancel();
     await _trackQueue.close();
     await _currentIndex.close();
     await _activePlaylistId.close();

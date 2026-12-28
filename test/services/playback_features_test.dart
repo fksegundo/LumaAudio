@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luma_audio/data/sources/lyrics_client.dart';
 import 'package:luma_audio/services/audio/crossfade.dart';
+import 'package:luma_audio/services/audio/stream_recovery.dart';
 import 'package:luma_audio/services/lyrics_translation.dart';
 
 void main() {
@@ -22,6 +23,22 @@ void main() {
       expect(half.incoming, closeTo(half.outgoing, 1e-8));
     },
   );
+
+  test('endedEarly detects truncated streams only well before the end', () {
+    expect(
+      endedEarly(const Duration(seconds: 60), const Duration(seconds: 200)),
+      isTrue,
+    );
+    expect(
+      endedEarly(const Duration(seconds: 198), const Duration(seconds: 200)),
+      isFalse,
+    );
+    expect(endedEarly(const Duration(seconds: 60), null), isFalse);
+    expect(
+      endedEarly(const Duration(seconds: 5), const Duration(seconds: 10)),
+      isFalse,
+    );
+  });
 
   test('short tracks cap the overlap and the off setting stays off', () {
     const short = Duration(seconds: 4);

@@ -98,6 +98,10 @@ class VideoPlaybackAdapter implements AudioPlayer {
       _values(() => PlayerState(playing, processingState));
 
   @override
+  Stream<PlayerException> get errorStream =>
+      const Stream<PlayerException>.empty();
+
+  @override
   Stream<PlaybackEvent> get playbackEventStream => _updates.map(
     (_) => PlaybackEvent(
       processingState: processingState,

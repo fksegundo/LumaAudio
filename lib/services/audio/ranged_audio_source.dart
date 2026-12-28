@@ -15,17 +15,26 @@ class RangedAudioSource extends StreamAudioSource {
   static const int chunkSize = 512 * 1024;
 
   final ResolvedAudioStream audioStream;
+  final Future<ResolvedAudioStream?> Function(
+    ResolvedAudioStream failed,
+    Object error,
+  )?
+  refresh;
   final Dio _dio;
 
-  RangedAudioSource(this.audioStream, {Dio? dio, super.tag})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 30),
-                validateStatus: (status) => status != null && status < 400,
-              ),
-            );
+  ResolvedAudioStream _current;
+
+  RangedAudioSource(this.audioStream, {Dio? dio, this.refresh, super.tag})
+    : _current = audioStream,
+      _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 30),
+              validateStatus: (status) => status != null && status < 400,
+            ),
+          );
 
   @override
   // ignore: experimental_member_use
@@ -51,12 +60,16 @@ class RangedAudioSource extends StreamAudioSource {
     );
   }
 
+  static String _baseMime(ResolvedAudioStream stream) =>
+      stream.mimeType.split(';').first.trim().toLowerCase();
+
   Stream<List<int>> _fetchChunks(
     int start,
     int endExclusive,
     bool hasKnownLength,
   ) async* {
     var cursor = start;
+    var refreshes = 0;
     while (hasKnownLength ? cursor < endExclusive : true) {
       final chunkEndInclusive = hasKnownLength
           ? min(cursor + chunkSize - 1, endExclusive - 1)
@@ -67,11 +80,11 @@ class RangedAudioSource extends StreamAudioSource {
       for (var attempt = 0; attempt < 3; attempt++) {
         try {
           final res = await _dio.get<List<int>>(
-            audioStream.url.toString(),
+            _current.url.toString(),
             options: Options(
               responseType: ResponseType.bytes,
               headers: {
-                ...audioStream.headers,
+                ..._current.headers,
                 'Range': 'bytes=$cursor-$chunkEndInclusive',
               },
             ),
@@ -91,6 +104,29 @@ class RangedAudioSource extends StreamAudioSource {
       }
 
       if (response == null) {
+        final refresher = refresh;
+        if (refresher != null && refreshes < 2) {
+          refreshes++;
+          ResolvedAudioStream? fresh;
+          try {
+            fresh = await refresher(
+              _current,
+              lastError ??
+                  StateError(
+                    'Resposta vazia do CDN de áudio em bytes=$cursor-$chunkEndInclusive',
+                  ),
+            );
+          } catch (_) {
+            fresh = null;
+          }
+          if (fresh != null &&
+              hasKnownLength &&
+              fresh.totalBytes == _current.totalBytes &&
+              _baseMime(fresh) == _baseMime(_current)) {
+            _current = fresh;
+            continue;
+          }
+        }
         throw lastError ??
             StateError(
               'Resposta vazia do CDN de áudio em bytes=$cursor-$chunkEndInclusive',

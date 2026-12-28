@@ -31,6 +31,9 @@ class _FakeStreamResolver implements AudioStreamResolver {
   void invalidate(String videoId) {}
 
   @override
+  void markGated(String videoId, ResolvedAudioStream stream) {}
+
+  @override
   void dispose() {}
 }
 
