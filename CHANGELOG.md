@@ -2,6 +2,12 @@
 
 All notable changes to **LumaAudio** are documented in this file.
 
+## [2.1.2] - 2026-12-28
+
+### Android & Mobile Fixes
+- Fixed background playback permanently stopping when notification sounds play: audio interruptions are now centralized in the playback handler (just_audio's per-player handling disabled), transient focus losses report playback suppression (`playing` with `speed: 0`) so the foreground service and wakelock survive the interruption and playback auto-resumes, duck interruptions only lower the volume to 30% without pausing, and permanent focus loss pauses cleanly without ghost resumes.
+- Fixed tracks stopping or skipping to the next after roughly 1 minute: mid-stream HTTP 403s from YouTube's CDN now trigger a seamless in-place stream splice when a fresh URL matches the byte length and format, the failing extraction strategy (`newpipe`, `VISIONOS`, InnerTube, ...) is deprioritized for 30 minutes in favor of alternate sources, and premature end-of-stream or player errors re-resolve and resume the same track from the last position (up to 3 attempts) instead of skipping ahead.
+
 ## [2.1.1] - 2026-12-26
 
 ### Android & Mobile Fixes
