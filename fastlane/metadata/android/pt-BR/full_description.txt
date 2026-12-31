@@ -1,0 +1,11 @@
+LumaAudio é um player de música independente e open-source para Android. Ouça músicas em alta qualidade, baixe faixas para ouvir offline, importe playlists do Spotify, YouTube ou arquivos CSV e acompanhe letras sincronizadas com tradução.
+
+Recursos:
+- Arquivos locais: Importe MP3, FLAC, AAC, M4A, Opus, OGG e WAV do seu dispositivo.
+- Downloads offline: Baixe faixas em alta qualidade com opção de download apenas via Wi-Fi.
+- Karaokê sincronizado e tradução: Busque letras sincronizadas no LRCLIB e traduza para o seu idioma.
+- Descoberta e rádio: Motor de recomendações local baseado no seu histórico e favoritos, sem rastreamento.
+- Importação de playlists: Importe playlists públicas via links do Spotify/YouTube ou arquivos CSV (Exportify, TuneMyMusic, Soundiiz).
+- Controles de reprodução: Fila reordenável, temporizador, velocidade de 0,5x a 2,0x, crossfade, equalizador e suporte ao Android Auto.
+- Backup da biblioteca: Exporte e restaure playlists, metadados, favoritos e histórico em JSON.
+- Multilíngue: Inglês, Português e Espanhol.

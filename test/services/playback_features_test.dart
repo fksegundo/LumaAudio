@@ -1,9 +1,27 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luma_audio/data/sources/lyrics_client.dart';
+import 'package:luma_audio/data/sources/openrouter_client.dart';
 import 'package:luma_audio/services/audio/crossfade.dart';
 import 'package:luma_audio/services/audio/stream_recovery.dart';
 import 'package:luma_audio/services/lyrics_translation.dart';
+
+class _FakeOpenRouter extends OpenRouterClient {
+  _FakeOpenRouter(this.translations) : super(apiKey: 'test-key');
+
+  final List<String> translations;
+  int calls = 0;
+
+  @override
+  Future<Map<String, dynamic>> completeJson({
+    required String systemPrompt,
+    required String userPrompt,
+    double temperature = 0.2,
+  }) async {
+    calls++;
+    return {'translations': translations};
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -107,6 +125,72 @@ void main() {
       );
       expect(result, ['Bom dia!', '', 'Até breve!', 'Bom dia!']);
       expect(requests, hasLength(1));
+    },
+  );
+
+  test(
+    'translation prefers MyMemory over OpenRouter and uses OpenRouter only as last fallback',
+    () async {
+      const sampleLines = [
+        LyricLine(
+          timestamp: Duration.zero,
+          text: 'Good morning, how are you doing today?',
+        ),
+        LyricLine(
+          timestamp: Duration(seconds: 2),
+          text: 'I will see you soon, have a nice day!',
+        ),
+      ];
+
+      final okDio = Dio();
+      addTearDown(okDio.close);
+      okDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                data: {
+                  'responseStatus': 200,
+                  'responseData': {'translatedText': 'Bom dia!\nAté breve!'},
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final unusedAi = _FakeOpenRouter(['AI 1', 'AI 2']);
+      final primaryResult = await translateLyrics(
+        sampleLines,
+        'pt',
+        () => false,
+        ai: unusedAi,
+        dio: okDio,
+      );
+      expect(primaryResult, ['Bom dia!', 'Até breve!']);
+      expect(unusedAi.calls, 0);
+
+      final failingDio = Dio();
+      addTearDown(failingDio.close);
+      failingDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            handler.reject(
+              DioException(requestOptions: options, message: 'network error'),
+            );
+          },
+        ),
+      );
+      final fallbackAi = _FakeOpenRouter(['IA Bom dia!', 'IA Até breve!']);
+      final fallbackResult = await translateLyrics(
+        sampleLines,
+        'pt',
+        () => false,
+        ai: fallbackAi,
+        dio: failingDio,
+      );
+      expect(fallbackResult, ['IA Bom dia!', 'IA Até breve!']);
+      expect(fallbackAi.calls, 1);
     },
   );
 }

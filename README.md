@@ -58,7 +58,7 @@ Check [GitHub Releases](https://github.com/fksegundo/LumaAudio/releases/latest) 
 - **Artist & album pages**: Spotify-style artist pages featuring Top 10 popular tracks, full albums/singles grid, follow/favorite toggles, and quick navigation from Player, Home, Search, Albums, and Stats.
 - **Desktop now playing** — Open the expanded player to switch between artwork and available video, with synchronized lyrics or the queue in a side panel.
 - **Android Auto & voice** — Browse offline tracks, favorites, recent plays and playlists in Android Auto, or request music through Android media voice search.
-- **Bilingual karaoke** — Tap the translation icon to translate lyrics into the app language. OpenRouter is used when AI is enabled and configured, with MyMemory, public LibreTranslate servers, and on-device Google ML Kit (Android/iOS) as fallbacks.
+- **Bilingual karaoke** — Tap the translation icon to translate lyrics into the app language. MyMemory and public LibreTranslate servers are used first, with OpenRouter as a fallback when AI is enabled and configured.
 - **Optional video** — Tap the screen icon on Android or iOS to request a video-only stream for the current online track. The original audio stays in control. Availability depends on the source. Closing the player or changing tracks resets the choice.
 - **HD artwork**: Automatic resolution upgrades for covers across the player, artist heroes, lockscreen, and Bluetooth displays with safe fallbacks.
 - **Listening statistics**: Monthly, annual and all-time summaries showing total listening time, play counts, top artists, top tracks, and peak listening hours.
