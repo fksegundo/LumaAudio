@@ -1,0 +1,2 @@
+- Prepare FOSS release without proprietary Google ML Kit dependencies
+- Synced lyrics, offline downloads, playlist import, and local recommendations

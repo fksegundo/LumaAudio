@@ -1,0 +1,2 @@
+- Preparação para versão FOSS sem dependências proprietárias do Google ML Kit
+- Letras sincronizadas, downloads offline, importação de playlists e recomendações locais
