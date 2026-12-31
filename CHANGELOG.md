@@ -2,6 +2,16 @@
 
 All notable changes to **LumaAudio** are documented in this file.
 
+## [2.1.3] - 2026-12-31
+
+### FOSS & F-Droid Preparation
+- Removed proprietary Google ML Kit dependencies (`google_mlkit_translation`, `google_mlkit_language_id`) and the on-device ML Kit fallback.
+- Reordered karaoke lyrics translation fallback to prefer MyMemory and public LibreTranslate servers before falling back to OpenRouter when AI is enabled and configured.
+- Added Fastlane Android metadata (`en-US` and `pt-BR`) and mobile screenshots under `fastlane/metadata/android/`.
+
+### Dependencies
+- Updated `com.squareup.okhttp3:okhttp` from `4.12.0` to `5.5.1` and set Android `compileSdk = 37`.
+
 ## [2.1.2] - 2026-12-28
 
 ### Android & Mobile Fixes
