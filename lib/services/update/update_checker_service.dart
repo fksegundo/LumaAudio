@@ -24,6 +24,11 @@ class AppUpdateInfo {
 }
 
 class UpdateCheckerService {
+  /// Set via `--dart-define=DISABLE_UPDATE_CHECK=true` (e.g. for F-Droid builds)
+  /// to completely disable GitHub update checks.
+  static const bool isDisabledByBuild = bool.fromEnvironment(
+    'DISABLE_UPDATE_CHECK',
+  );
   static String currentAppVersion = '';
   static const String latestReleaseEndpoint =
       'https://api.github.com/repos/fksegundo/LumaAudio/releases/latest';
@@ -71,6 +76,7 @@ class UpdateCheckerService {
     String? currentVersion,
     bool force = false,
   }) async {
+    if (isDisabledByBuild) return null;
     currentVersion ??= currentAppVersion;
     if (!force) {
       final cachedRaw = await _repository.getSetting(_cacheKey);

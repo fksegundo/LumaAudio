@@ -241,6 +241,8 @@
   "settingsBackupError": "Erro no backup: {error}",
   "settingsSectionAbout": "Sobre e Atualizações",
   "settingsCheckUpdates": "Verificar atualizações",
+  "settingsAutoUpdateCheckTitle": "Verificar atualizações automaticamente",
+  "settingsAutoUpdateCheckSubtitle": "Consulta o GitHub ao abrir o app para avisar sobre novas versões.",
   "settingsUpdateCheckFailed": "Não foi possível verificar atualizações agora.",
   "settingsUpdateAvailableTitle": "Nova versão disponível ({version})",
   "settingsUpdateCopyLink": "Copiar link de download",

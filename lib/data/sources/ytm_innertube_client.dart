@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../../core/utils/artwork_url.dart';
+import '../../core/utils/locale_helper.dart';
 import '../../core/utils/string_similarity.dart';
 import '../models/album_artist.dart';
 import '../models/track.dart';
@@ -21,9 +22,14 @@ class YtmInnerTubeClient implements MusicSearchClient {
 
   final Dio _dio;
   final YoutubeExplode? _fallbackYt;
+  final YouTubeLocaleResolver _localeResolver;
 
-  YtmInnerTubeClient({Dio? dio, this._fallbackYt})
-    : _dio =
+  YtmInnerTubeClient({
+    Dio? dio,
+    this._fallbackYt,
+    YouTubeLocaleResolver? localeResolver,
+  }) : _localeResolver = localeResolver ?? resolveYouTubeLocale,
+       _dio =
           dio ??
           Dio(
             BaseOptions(
@@ -37,6 +43,18 @@ class YtmInnerTubeClient implements MusicSearchClient {
               },
             ),
           );
+
+  Map<String, dynamic> get _clientContext {
+    final locale = _localeResolver();
+    return {
+      'client': {
+        'clientName': 'WEB_REMIX',
+        'clientVersion': '1.20241101.01.00',
+        'hl': locale.hl,
+        'gl': locale.gl,
+      },
+    };
+  }
 
   @override
   Future<List<TrackModel>> searchSongs(String query, {int limit = 15}) async {
@@ -101,14 +119,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final response = await _dio.post<Map<String, dynamic>>(
         _searchUrl,
         data: {
-          'context': {
-            'client': {
-              'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20241101.01.00',
-              'hl': 'pt',
-              'gl': 'BR',
-            },
-          },
+          'context': _clientContext,
           'query': trimmed,
           'params': _songsFilterParams,
         },
@@ -136,14 +147,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final response = await _dio.post<Map<String, dynamic>>(
         _searchUrl,
         data: {
-          'context': {
-            'client': {
-              'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20241101.01.00',
-              'hl': 'pt',
-              'gl': 'BR',
-            },
-          },
+          'context': _clientContext,
           'query': trimmed,
           'params': _albumsFilterParams,
         },
@@ -210,14 +214,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final response = await _dio.post<Map<String, dynamic>>(
         _searchUrl,
         data: {
-          'context': {
-            'client': {
-              'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20241101.01.00',
-              'hl': 'pt',
-              'gl': 'BR',
-            },
-          },
+          'context': _clientContext,
           'query': trimmed,
           'params': _artistsFilterParams,
         },
@@ -261,14 +258,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final response = await _dio.post<Map<String, dynamic>>(
         _browseUrl,
         data: {
-          'context': {
-            'client': {
-              'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20241101.01.00',
-              'hl': 'pt',
-              'gl': 'BR',
-            },
-          },
+          'context': _clientContext,
           'browseId': browseId,
         },
       );
@@ -342,14 +332,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
       final response = await _dio.post<Map<String, dynamic>>(
         _browseUrl,
         data: {
-          'context': {
-            'client': {
-              'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20241101.01.00',
-              'hl': 'pt',
-              'gl': 'BR',
-            },
-          },
+          'context': _clientContext,
           'browseId': browseId,
         },
       );
@@ -390,14 +373,7 @@ class YtmInnerTubeClient implements MusicSearchClient {
             final moreResponse = await _dio.post<Map<String, dynamic>>(
               _browseUrl,
               data: {
-                'context': {
-                  'client': {
-                    'clientName': 'WEB_REMIX',
-                    'clientVersion': '1.20241101.01.00',
-                    'hl': 'pt',
-                    'gl': 'BR',
-                  },
-                },
+                'context': _clientContext,
                 'browseId': moreBrowseId,
               },
             );

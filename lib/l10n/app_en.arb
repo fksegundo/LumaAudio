@@ -416,6 +416,8 @@
   },
   "settingsSectionAbout": "About & Updates",
   "settingsCheckUpdates": "Check for updates",
+  "settingsAutoUpdateCheckTitle": "Check for updates automatically",
+  "settingsAutoUpdateCheckSubtitle": "Contacts GitHub on startup to notify about new releases.",
   "settingsUpdateCheckFailed": "Could not check for updates right now.",
   "settingsUpdateAvailableTitle": "Update available ({version})",
   "@settingsUpdateAvailableTitle": {

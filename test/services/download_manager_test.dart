@@ -58,7 +58,11 @@ void main() {
   test('removing a download preserves imported files and paths', () async {
     final file = File(p.join(tempDir.path, 'original.flac'));
     await file.writeAsBytes([1, 2, 3]);
-    final result = await LocalAudioImportService(repo).importFilePaths([file.path]);
+    final localStorageDir = Directory(p.join(tempDir.path, 'local_audio'));
+    final result = await LocalAudioImportService(
+      repo,
+      storageDirProvider: () async => localStorageDir,
+    ).importFilePaths([file.path]);
     final track = result.tracks.single;
     final manager = DownloadManager(
       repository: repo,
@@ -71,7 +75,8 @@ void main() {
     await manager.removeDownload(track.id);
 
     expect(await file.readAsBytes(), [1, 2, 3]);
-    expect((await repo.getTrack(track.id))?.localFilePath, file.path);
+    expect(await File(track.localFilePath!).readAsBytes(), [1, 2, 3]);
+    expect((await repo.getTrack(track.id))?.localFilePath, track.localFilePath);
   });
 
   test('downloads atomically via .part -> .m4a and updates DB', () async {

@@ -763,6 +763,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCheckUpdates => 'Check for updates';
 
   @override
+  String get settingsAutoUpdateCheckTitle => 'Check for updates automatically';
+
+  @override
+  String get settingsAutoUpdateCheckSubtitle =>
+      'Contacts GitHub on startup to notify about new releases.';
+
+  @override
   String get settingsUpdateCheckFailed =>
       'Could not check for updates right now.';
 

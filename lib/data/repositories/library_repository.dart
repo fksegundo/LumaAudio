@@ -30,6 +30,7 @@ class LibraryRepository {
       'ai_recommendations_enabled';
   static const String openRouterApiKeySettingKey = 'openrouter_api_key';
   static const String appLocaleOverrideKey = 'app_locale_override';
+  static const String autoUpdateCheckEnabledKey = 'auto_update_check_enabled';
 
   final AppDatabase _db;
   final Uuid _uuid = const Uuid();
@@ -116,6 +117,18 @@ class LibraryRepository {
       artistName: track.artist,
       type: nextValue ? AffinitySignalType.like : AffinitySignalType.unlike,
     );
+  }
+
+  Future<void> deleteTrack(String trackId) async {
+    await _db.transaction(() async {
+      await (_db.delete(_db.playlistTracks)
+            ..where((pt) => pt.trackId.equals(trackId)))
+          .go();
+      await (_db.delete(_db.playHistory)
+            ..where((ph) => ph.trackId.equals(trackId)))
+          .go();
+      await (_db.delete(_db.tracks)..where((t) => t.id.equals(trackId))).go();
+    });
   }
 
   Future<void> recordAffinitySignal({
@@ -635,6 +648,20 @@ class LibraryRepository {
 
   Future<void> setAiRecommendationsEnabled(bool value) async {
     await setSetting(aiRecommendationsEnabledKey, value ? 'true' : 'false');
+  }
+
+  Future<bool> getAutoUpdateCheckEnabled() async {
+    final value = await getSetting(autoUpdateCheckEnabledKey);
+    return value == 'true';
+  }
+
+  Stream<bool> watchAutoUpdateCheckEnabled() {
+    return watchSetting(autoUpdateCheckEnabledKey)
+        .map((value) => value == 'true');
+  }
+
+  Future<void> setAutoUpdateCheckEnabled(bool value) async {
+    await setSetting(autoUpdateCheckEnabledKey, value ? 'true' : 'false');
   }
 
   static const _secrets = FlutterSecureStorage();

@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/utils/locale_helper.dart';
 import '../../data/models/ai_recommendations.dart';
 import '../../data/models/album_artist.dart';
 import '../../data/models/download_task.dart';
@@ -37,11 +38,19 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
 });
 
 final ytmSearchClientProvider = Provider<MusicSearchClient>((ref) {
-  return YtmInnerTubeClient();
+  return YtmInnerTubeClient(
+    localeResolver: () => resolveYouTubeLocale(
+      localeOverride: ref.read(appLocaleOverrideProvider).value,
+    ),
+  );
 });
 
 final ytmBrowseClientProvider = Provider<YtmInnerTubeClient>((ref) {
-  return YtmInnerTubeClient();
+  return YtmInnerTubeClient(
+    localeResolver: () => resolveYouTubeLocale(
+      localeOverride: ref.read(appLocaleOverrideProvider).value,
+    ),
+  );
 });
 
 final lyricsClientProvider = Provider<LyricsClient>((ref) {
@@ -195,7 +204,14 @@ final localHomeRecommendationsProvider =
           .buildHomeRecommendations();
     });
 
-final appUpdateInfoProvider = FutureProvider<AppUpdateInfo?>((ref) {
+final autoUpdateCheckEnabledProvider = StreamProvider<bool>((ref) {
+  return ref.watch(libraryRepositoryProvider).watchAutoUpdateCheckEnabled();
+});
+
+final appUpdateInfoProvider = FutureProvider<AppUpdateInfo?>((ref) async {
+  if (UpdateCheckerService.isDisabledByBuild) return null;
+  final enabled = await ref.watch(autoUpdateCheckEnabledProvider.future);
+  if (!enabled) return null;
   return ref.watch(updateCheckerServiceProvider).checkForUpdate();
 });
 

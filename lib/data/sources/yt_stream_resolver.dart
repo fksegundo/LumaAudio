@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../../core/utils/locale_helper.dart';
 import 'po_token_bridge.dart';
 import 'yt_manifest_client.dart';
 
@@ -298,6 +299,7 @@ class YtStreamResolver implements AudioStreamResolver {
   Future<ResolvedAudioStream?> _resolveViaInnerTubeAndroid(
     String videoId,
   ) async {
+    final locale = resolveYouTubeLocale();
     final response = await _dio.post<Map<String, dynamic>>(
       _playerUrl,
       data: {
@@ -309,8 +311,8 @@ class YtStreamResolver implements AudioStreamResolver {
             'androidSdkVersion': 30,
             'osName': 'Android',
             'osVersion': '11',
-            'hl': 'pt',
-            'gl': 'BR',
+            'hl': locale.hl,
+            'gl': locale.gl,
           },
         },
       },

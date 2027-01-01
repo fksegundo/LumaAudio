@@ -771,6 +771,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsCheckUpdates => 'Buscar actualizaciones';
 
   @override
+  String get settingsAutoUpdateCheckTitle =>
+      'Buscar actualizaciones automáticamente';
+
+  @override
+  String get settingsAutoUpdateCheckSubtitle =>
+      'Consulta GitHub al iniciar para avisar sobre nuevas versiones.';
+
+  @override
   String get settingsUpdateCheckFailed =>
       'No se pudieron buscar actualizaciones ahora.';
 
