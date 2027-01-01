@@ -241,6 +241,8 @@
   "settingsBackupError": "Error en la copia: {error}",
   "settingsSectionAbout": "Acerca de y Actualizaciones",
   "settingsCheckUpdates": "Buscar actualizaciones",
+  "settingsAutoUpdateCheckTitle": "Buscar actualizaciones automáticamente",
+  "settingsAutoUpdateCheckSubtitle": "Consulta GitHub al iniciar para avisar sobre nuevas versiones.",
   "settingsUpdateCheckFailed": "No se pudieron buscar actualizaciones ahora.",
   "settingsUpdateAvailableTitle": "Actualización disponible ({version})",
   "settingsUpdateCopyLink": "Copiar enlace de descarga",

@@ -1423,6 +1423,18 @@ abstract class AppLocalizations {
   /// **'Check for updates'**
   String get settingsCheckUpdates;
 
+  /// No description provided for @settingsAutoUpdateCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates automatically'**
+  String get settingsAutoUpdateCheckTitle;
+
+  /// No description provided for @settingsAutoUpdateCheckSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts GitHub on startup to notify about new releases.'**
+  String get settingsAutoUpdateCheckSubtitle;
+
   /// No description provided for @settingsUpdateCheckFailed.
   ///
   /// In en, this message translates to:

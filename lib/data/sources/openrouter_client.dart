@@ -62,7 +62,6 @@ class OpenRouterClient {
         headers: {
           'Authorization': 'Bearer $resolvedKey',
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://lumaaudio.app',
           'X-Title': 'LumaAudio',
         },
       ),

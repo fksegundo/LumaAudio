@@ -8,6 +8,7 @@ import 'package:luma_audio/data/sources/openrouter_client.dart';
 class _SequenceAdapter implements HttpClientAdapter {
   final List<(int status, Map<String, dynamic> body)> responses;
   final List<String> requestedModels = [];
+  final List<Map<String, dynamic>> requestedHeaders = [];
   int _idx = 0;
 
   _SequenceAdapter(this.responses);
@@ -23,6 +24,7 @@ class _SequenceAdapter implements HttpClientAdapter {
   ) async {
     final data = options.data as Map<String, dynamic>;
     requestedModels.add(data['model'] as String);
+    requestedHeaders.add(Map<String, dynamic>.from(options.headers));
     final (status, body) = responses[_idx++];
     return ResponseBody.fromString(
       jsonEncode(body),
@@ -76,6 +78,7 @@ Espero que goste!
       expect(result['ok'], isTrue);
       expect(client.lastUsedModel, 'provider/routed-model:free');
       expect(adapter.requestedModels, ['openrouter/free']);
+      expect(adapter.requestedHeaders.single.containsKey('HTTP-Referer'), isFalse);
     },
   );
 

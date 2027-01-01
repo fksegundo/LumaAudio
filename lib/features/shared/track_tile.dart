@@ -92,11 +92,17 @@ class TrackTile extends ConsumerWidget {
     final progressMap = ref.watch(downloadProgressProvider).value ?? const {};
     final progress = task?.progress ?? progressMap[track.id];
     final persisted = ref.watch(trackByIdProvider(track.id)).value ?? track;
+    final isFailed =
+        !persisted.isDownloaded &&
+        (task?.status == DownloadStatus.failed ||
+            (task == null &&
+                persisted.downloadStatus == DownloadStatus.failed));
     final isActivelyDownloading =
+        !persisted.isDownloaded &&
+        !isFailed &&
         (task?.status == DownloadStatus.downloading ||
             task?.status == DownloadStatus.queued ||
-            (progress != null && progress < 1.0)) &&
-        !persisted.isDownloaded;
+            (task == null && progress != null && progress < 1.0));
     final isLowConfidence =
         showMatchBadge && (track.matchScore != null && track.matchScore! < 0.70);
 
@@ -193,7 +199,48 @@ class TrackTile extends ConsumerWidget {
                 ],
               ),
             )
-          else if (!TrackModel.isLocalId(track.id))
+          else if (TrackModel.isLocalId(track.id))
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: const EdgeInsets.all(4),
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: LumaColors.textSecondary,
+                size: 22,
+              ),
+              tooltip: AppLocalizations.of(context).downloadRemove,
+              onPressed: () async {
+                final l10n = AppLocalizations.of(context);
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    backgroundColor: LumaColors.surface,
+                    title: Text(l10n.downloadRemove),
+                    content: Text(track.title),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: Text(l10n.commonCancel),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: Text(
+                          l10n.downloadRemove,
+                          style: const TextStyle(color: LumaColors.error),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  await ref
+                      .read(localAudioImportServiceProvider)
+                      .removeLocalTrack(track.id);
+                }
+              },
+            )
+          else
             IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -201,17 +248,21 @@ class TrackTile extends ConsumerWidget {
               icon: Icon(
                 persisted.isDownloaded
                     ? Icons.offline_pin_rounded
-                    : (persisted.downloadStatus == DownloadStatus.queued
-                        ? Icons.schedule_rounded
-                        : Icons.download_for_offline_outlined),
+                    : (isFailed
+                        ? Icons.error_outline_rounded
+                        : (persisted.downloadStatus == DownloadStatus.queued
+                            ? Icons.schedule_rounded
+                            : Icons.download_for_offline_outlined)),
                 color: persisted.isDownloaded
                     ? LumaColors.accent
-                    : LumaColors.textSecondary,
+                    : (isFailed ? LumaColors.error : LumaColors.textSecondary),
                 size: 22,
               ),
               tooltip: persisted.isDownloaded
                   ? AppLocalizations.of(context).downloadRemove
-                  : AppLocalizations.of(context).downloadSave,
+                  : (isFailed
+                      ? AppLocalizations.of(context).retry
+                      : AppLocalizations.of(context).downloadSave),
               onPressed: () {
                 final dm = ref.read(downloadManagerProvider);
                 if (persisted.isDownloaded) {

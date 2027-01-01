@@ -75,4 +75,16 @@ void main() {
 
     await db.close();
   });
+
+  test('autoUpdateCheckEnabled defaults to false (opt-in)', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = LibraryRepository(db);
+    try {
+      expect(await repo.getAutoUpdateCheckEnabled(), isFalse);
+      await repo.setAutoUpdateCheckEnabled(true);
+      expect(await repo.getAutoUpdateCheckEnabled(), isTrue);
+    } finally {
+      await db.close();
+    }
+  });
 }

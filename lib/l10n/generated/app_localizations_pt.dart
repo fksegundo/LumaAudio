@@ -770,6 +770,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsCheckUpdates => 'Verificar atualizações';
 
   @override
+  String get settingsAutoUpdateCheckTitle =>
+      'Verificar atualizações automaticamente';
+
+  @override
+  String get settingsAutoUpdateCheckSubtitle =>
+      'Consulta o GitHub ao abrir o app para avisar sobre novas versões.';
+
+  @override
   String get settingsUpdateCheckFailed =>
       'Não foi possível verificar atualizações agora.';
 

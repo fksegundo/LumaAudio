@@ -221,6 +221,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final includeVideos = ref.watch(searchIncludeVideosProvider).value ?? false;
     final aiEnabled =
         ref.watch(aiRecommendationsEnabledProvider).value ?? false;
+    final autoUpdateEnabled =
+        ref.watch(autoUpdateCheckEnabledProvider).value ?? false;
     final apiKey = ref.watch(openRouterApiKeyProvider).asData?.value;
     final localeOverride =
         ref.watch(appLocaleOverrideProvider).value ?? 'system';
@@ -337,22 +339,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const Divider(height: 24),
           _SectionLabel(l10n.settingsSectionAbout),
-          ListTile(
-            leading: const Icon(Icons.system_update_rounded),
-            title: Text(l10n.settingsCheckUpdates),
-            subtitle: Text(
-              'LumaAudio v${UpdateCheckerService.currentAppVersion}',
-              style: const TextStyle(color: LumaColors.textSecondary),
+          if (UpdateCheckerService.isDisabledByBuild)
+            ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: const Text('LumaAudio'),
+              subtitle: Text(
+                'v${UpdateCheckerService.currentAppVersion}',
+                style: const TextStyle(color: LumaColors.textSecondary),
+              ),
+            )
+          else ...[
+            SwitchListTile(
+              value: autoUpdateEnabled,
+              activeThumbColor: LumaColors.accent,
+              title: Text(l10n.settingsAutoUpdateCheckTitle),
+              subtitle: Text(
+                l10n.settingsAutoUpdateCheckSubtitle,
+                style: const TextStyle(
+                  color: LumaColors.textSecondary,
+                  fontSize: 12.5,
+                ),
+              ),
+              onChanged: (v) async {
+                await repo.setAutoUpdateCheckEnabled(v);
+                ref.invalidate(appUpdateInfoProvider);
+              },
             ),
-            trailing: _checkingUpdate
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.chevron_right_rounded),
-            onTap: _checkUpdates,
-          ),
+            ListTile(
+              leading: const Icon(Icons.system_update_rounded),
+              title: Text(l10n.settingsCheckUpdates),
+              subtitle: Text(
+                'LumaAudio v${UpdateCheckerService.currentAppVersion}',
+                style: const TextStyle(color: LumaColors.textSecondary),
+              ),
+              trailing: _checkingUpdate
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.chevron_right_rounded),
+              onTap: _checkUpdates,
+            ),
+          ],
         ],
       ),
     );

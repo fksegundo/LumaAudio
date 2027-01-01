@@ -95,7 +95,8 @@ class LyricsClient {
                receiveTimeout: const Duration(seconds: 12),
                validateStatus: (_) => true,
                headers: const {
-                 'User-Agent': 'LumaAudio/1.0 (https://lumaaudio.app)',
+                 'User-Agent':
+                     'LumaAudio (https://github.com/fksegundo/LumaAudio)',
                },
              ),
            );
