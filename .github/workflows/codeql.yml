@@ -37,9 +37,10 @@ jobs:
           - language: c-cpp
             build-mode: none
             os: ubuntu-latest
-          - language: java-kotlin
-            build-mode: manual
-            os: ubuntu-latest
+          # Disabled until CodeQL supports the project's Kotlin version
+          # - language: java-kotlin
+          #   build-mode: manual
+          #   os: ubuntu-latest
           - language: swift
             build-mode: manual
             os: macos-latest
