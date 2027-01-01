@@ -530,7 +530,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         slivers: [
           SliverAppBar(
             floating: true,
-            title: const LumaAudioLogoMark(size: 26),
+            title: const LumaAudioWordmark(iconSize: 28, fontSize: 19),
             actions: [
               if (aiConfigured)
                 IconButton(
