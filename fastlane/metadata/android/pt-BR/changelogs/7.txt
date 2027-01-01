@@ -1,0 +1,4 @@
+- Cópia persistente de áudios locais importados com leitura de tags, deduplicação e remoção
+- Verificação automática de atualizações no GitHub agora opt-in (e desativável via DISABLE_UPDATE_CHECK para builds F-Droid)
+- Correção do spinner infinito em downloads que falharam com opção de tentar novamente na faixa
+- Locale dinâmico no YouTube (em vez de pt/BR fixo) e nome LumaAudio ao lado da logo na Home

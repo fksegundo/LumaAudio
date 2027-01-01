@@ -2,6 +2,19 @@
 
 All notable changes to **LumaAudio** are documented in this file.
 
+## [2.1.4] - 2027-01-01
+
+### F-Droid Review Fixes & Improvements
+- Copied imported local audio files into persistent app storage (`local_audio/`) so they survive cache clears without throwing `FileSystemException`.
+- Added a pure-Dart embedded audio tag reader (MP3 ID3v2/ID3v1, FLAC, OGG/Opus, M4A/MP4), content-based deduplication, and a delete action with confirmation for imported local tracks.
+- Made automatic GitHub update checks opt-in (off by default) and added `--dart-define=DISABLE_UPDATE_CHECK=true` to disable them completely in F-Droid builds.
+- Fixed failed downloads getting stuck on an endless spinner in `TrackTile` and added direct retry on the track row.
+- Replaced hardcoded `hl: 'pt'` / `gl: 'BR'` YouTube InnerTube parameters with dynamic locale resolution.
+- Replaced the unowned `lumaaudio.app` URL in LRCLIB `User-Agent` with the repository URL and removed the optional `HTTP-Referer` header from OpenRouter requests.
+
+### UI
+- Displayed the `LumaAudio` wordmark next to the logo in the Home screen app bar.
+
 ## [2.1.3] - 2026-12-31
 
 ### FOSS & F-Droid Preparation

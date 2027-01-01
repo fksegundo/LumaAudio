@@ -1,0 +1,4 @@
+- Copy imported local audio into persistent storage with embedded tag reading, deduplication, and removal
+- Make GitHub update checks opt-in (and disableable via DISABLE_UPDATE_CHECK for F-Droid builds)
+- Fix failed download spinner and allow direct retry on track rows
+- Use dynamic YouTube locale instead of hardcoded pt/BR and show LumaAudio wordmark on Home
